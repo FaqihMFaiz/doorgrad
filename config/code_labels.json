@@ -1,0 +1,904 @@
+{
+ "source": "https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success",
+ "note": "Label \"en\" berasal dari dokumentasi resmi UCI; \"id\" adalah terjemahan untuk antarmuka.",
+ "fields": {
+  "Marital Status": {
+   "1": {
+    "id": "Lajang",
+    "en": "single"
+   },
+   "2": {
+    "id": "Menikah",
+    "en": "married"
+   },
+   "3": {
+    "id": "Janda/duda",
+    "en": "widower"
+   },
+   "4": {
+    "id": "Bercerai",
+    "en": "divorced"
+   },
+   "5": {
+    "id": "Kohabitasi (facto union)",
+    "en": "facto union"
+   },
+   "6": {
+    "id": "Terpisah secara hukum",
+    "en": "legally separated"
+   }
+  },
+  "Application mode": {
+   "1": {
+    "id": "Fase 1 — kuota umum",
+    "en": "1st phase - general contingent"
+   },
+   "2": {
+    "id": "Ordinansi No. 612/93",
+    "en": "Ordinance No. 612/93"
+   },
+   "5": {
+    "id": "Fase 1 — kuota khusus (Azores)",
+    "en": "1st phase - special contingent (Azores Island)"
+   },
+   "7": {
+    "id": "Pemegang kursus tinggi lain",
+    "en": "Holders of other higher courses"
+   },
+   "10": {
+    "id": "Ordinansi No. 854-B/99",
+    "en": "Ordinance No."
+   },
+   "15": {
+    "id": "Mahasiswa internasional (sarjana)",
+    "en": "International student (bachelor)"
+   },
+   "16": {
+    "id": "Fase 1 — kuota khusus (Madeira)",
+    "en": "1st phase - special contingent (Madeira Island)"
+   },
+   "17": {
+    "id": "Fase 2 — kuota umum",
+    "en": "2nd phase - general contingent"
+   },
+   "18": {
+    "id": "Fase 3 — kuota umum",
+    "en": "3rd phase - general contingent"
+   },
+   "26": {
+    "id": "Ordinansi No. 533-A/99, butir b2) (rencana berbeda)",
+    "en": "Ordinance No."
+   },
+   "27": {
+    "id": "Ordinansi No. 533-A/99, butir b3 (institusi lain)",
+    "en": "Ordinance No."
+   },
+   "39": {
+    "id": "Di atas 23 tahun",
+    "en": "Over 23 years old"
+   },
+   "42": {
+    "id": "Pindahan",
+    "en": "Transfer"
+   },
+   "43": {
+    "id": "Pindah program studi",
+    "en": "Change of course"
+   },
+   "44": {
+    "id": "Pemegang diploma spesialisasi teknologi",
+    "en": "Technological specialization diploma holders"
+   },
+   "51": {
+    "id": "Pindah institusi/program studi",
+    "en": "Change of institution/course"
+   },
+   "53": {
+    "id": "Pemegang diploma siklus pendek",
+    "en": "Short cycle diploma holders"
+   },
+   "57": {
+    "id": "Pindah institusi/program studi (internasional)",
+    "en": "Change of institution/course (International)"
+   }
+  },
+  "Course": {
+   "33": {
+    "id": "Teknologi Produksi Biofuel",
+    "en": "Biofuel Production Technologies"
+   },
+   "171": {
+    "id": "Desain Animasi dan Multimedia",
+    "en": "Animation and Multimedia Design"
+   },
+   "8014": {
+    "id": "Layanan Sosial (kelas malam)",
+    "en": "Social Service (evening attendance)"
+   },
+   "9003": {
+    "id": "Agronomi",
+    "en": "Agronomy"
+   },
+   "9070": {
+    "id": "Desain Komunikasi",
+    "en": "Communication Design"
+   },
+   "9085": {
+    "id": "Keperawatan Veteriner",
+    "en": "Veterinary Nursing"
+   },
+   "9119": {
+    "id": "Teknik Informatika",
+    "en": "Informatics Engineering"
+   },
+   "9130": {
+    "id": "Equinculture (peternakan)",
+    "en": "Equinculture"
+   },
+   "9147": {
+    "id": "Manajemen",
+    "en": "Management"
+   },
+   "9238": {
+    "id": "Layanan Sosial",
+    "en": "Social Service"
+   },
+   "9254": {
+    "id": "Pariwisata",
+    "en": "Tourism"
+   },
+   "9500": {
+    "id": "Keperawatan",
+    "en": "Nursing"
+   },
+   "9556": {
+    "id": "Kebersihan Gigi dan Mulut",
+    "en": "Oral Hygiene"
+   },
+   "9670": {
+    "id": "Manajemen Periklanan dan Pemasaran",
+    "en": "Advertising and Marketing Management"
+   },
+   "9773": {
+    "id": "Jurnalistik dan Komunikasi",
+    "en": "Journalism and Communication"
+   },
+   "9853": {
+    "id": "Pendidikan Dasar",
+    "en": "Basic Education"
+   },
+   "9991": {
+    "id": "Manajemen (kelas malam)",
+    "en": "Management (evening attendance)"
+   }
+  },
+  "Previous qualification": {
+   "1": {
+    "id": "Pendidikan menengah (kelas 12) atau setara",
+    "en": "Secondary education"
+   },
+   "2": {
+    "id": "Pendidikan tinggi — gelar sarjana muda",
+    "en": "Higher education - bachelor's degree"
+   },
+   "3": {
+    "id": "Pendidikan tinggi — gelar",
+    "en": "Higher education - degree"
+   },
+   "4": {
+    "id": "Pendidikan tinggi — magister",
+    "en": "Higher education - master's"
+   },
+   "5": {
+    "id": "Pendidikan tinggi — doktor",
+    "en": "Higher education - doctorate"
+   },
+   "6": {
+    "id": "Sedang menempuh pendidikan tinggi",
+    "en": "Frequency of higher education"
+   },
+   "9": {
+    "id": "Kelas 12 — tidak selesai",
+    "en": "12th year of schooling - not completed"
+   },
+   "10": {
+    "id": "Kelas 11 — tidak selesai",
+    "en": "11th year of schooling - not completed"
+   },
+   "12": {
+    "id": "Lainnya — kelas 11",
+    "en": "Other - 11th year of schooling"
+   },
+   "14": {
+    "id": "Kelas 10",
+    "en": "10th year of schooling"
+   },
+   "15": {
+    "id": "Kelas 10 — tidak selesai",
+    "en": "10th year of schooling - not completed"
+   },
+   "19": {
+    "id": "Pendidikan dasar siklus 3 (kelas 9/10/11) atau setara",
+    "en": "Basic education 3rd cycle (9th/10th/11th year) or equiv."
+   },
+   "38": {
+    "id": "Pendidikan dasar siklus 2 (kelas 6/7/8) atau setara",
+    "en": "Basic education 2nd cycle (6th/7th/8th year) or equiv."
+   },
+   "39": {
+    "id": "Kursus spesialisasi teknologi",
+    "en": "Technological specialization course"
+   },
+   "40": {
+    "id": "Pendidikan tinggi — gelar (siklus 1)",
+    "en": "Higher education - degree (1st cycle)"
+   },
+   "42": {
+    "id": "Kursus teknik tinggi profesional",
+    "en": "Professional higher technical course"
+   },
+   "43": {
+    "id": "Pendidikan tinggi — magister (siklus 2)",
+    "en": "Higher education - master (2nd cycle)"
+   }
+  },
+  "Nacionality": {
+   "1": {
+    "id": "Portugis",
+    "en": "Portuguese;"
+   },
+   "2": {
+    "id": "Jerman",
+    "en": "German;"
+   },
+   "6": {
+    "id": "Spanyol",
+    "en": "Spanish;"
+   },
+   "11": {
+    "id": "Italia",
+    "en": "Italian;"
+   },
+   "13": {
+    "id": "Belanda",
+    "en": "Dutch;"
+   },
+   "14": {
+    "id": "Inggris",
+    "en": "English;"
+   },
+   "17": {
+    "id": "Lituania",
+    "en": "Lithuanian;"
+   },
+   "21": {
+    "id": "Angola",
+    "en": "Angolan;"
+   },
+   "22": {
+    "id": "Tanjung Verde",
+    "en": "Cape Verdean;"
+   },
+   "24": {
+    "id": "Guinea",
+    "en": "Guinean;"
+   },
+   "25": {
+    "id": "Mozambik",
+    "en": "Mozambican;"
+   },
+   "26": {
+    "id": "Sao Tome dan Principe",
+    "en": "Santomean;"
+   },
+   "32": {
+    "id": "Turki",
+    "en": "Turkish;"
+   },
+   "41": {
+    "id": "Brasil",
+    "en": "Brazilian;"
+   },
+   "62": {
+    "id": "Rumania",
+    "en": "Romanian;"
+   },
+   "100": {
+    "id": "Moldova",
+    "en": "Moldova (Republic of);"
+   },
+   "101": {
+    "id": "Meksiko",
+    "en": "Mexican;"
+   },
+   "103": {
+    "id": "Ukraina",
+    "en": "Ukrainian;"
+   },
+   "105": {
+    "id": "Rusia",
+    "en": "Russian;"
+   },
+   "108": {
+    "id": "Kuba",
+    "en": "Cuban;"
+   },
+   "109": {
+    "id": "Kolombia",
+    "en": "Colombian"
+   }
+  },
+  "Mother's qualification": {
+   "1": {
+    "id": "Pendidikan menengah (kelas 12) atau setara",
+    "en": "Secondary Education - 12th Year of Schooling or Eq."
+   },
+   "2": {
+    "id": "Pendidikan tinggi — gelar sarjana muda",
+    "en": "Higher Education - Bachelor's Degree"
+   },
+   "3": {
+    "id": "Pendidikan tinggi — gelar",
+    "en": "Higher Education - Degree"
+   },
+   "4": {
+    "id": "Pendidikan tinggi — magister",
+    "en": "Higher Education - Master's"
+   },
+   "5": {
+    "id": "Pendidikan tinggi — doktor",
+    "en": "Higher Education - Doctorate"
+   },
+   "6": {
+    "id": "Sedang menempuh pendidikan tinggi",
+    "en": "Frequency of Higher Education"
+   },
+   "9": {
+    "id": "Kelas 12 — tidak selesai",
+    "en": "12th Year of Schooling - Not Completed"
+   },
+   "10": {
+    "id": "Kelas 11 — tidak selesai",
+    "en": "11th Year of Schooling - Not Completed"
+   },
+   "11": {
+    "id": "Kelas 7 (sistem lama)",
+    "en": "7th Year (Old)"
+   },
+   "12": {
+    "id": "Lainnya — kelas 11",
+    "en": "Other - 11th Year of Schooling"
+   },
+   "14": {
+    "id": "Kelas 10",
+    "en": "10th Year of Schooling"
+   },
+   "18": {
+    "id": "Kursus dagang umum",
+    "en": "General commerce course"
+   },
+   "19": {
+    "id": "Pendidikan dasar siklus 3 (kelas 9/10/11) atau setara",
+    "en": "Basic Education 3rd Cycle (9th/10th/11th Year) or Equiv."
+   },
+   "22": {
+    "id": "Kursus teknik-profesional",
+    "en": "Technical-professional course"
+   },
+   "26": {
+    "id": "Kelas 7",
+    "en": "7th year of schooling"
+   },
+   "27": {
+    "id": "Siklus 2 sekolah menengah umum",
+    "en": "2nd cycle of the general high school course"
+   },
+   "29": {
+    "id": "Kelas 9 — tidak selesai",
+    "en": "9th Year of Schooling - Not Completed"
+   },
+   "30": {
+    "id": "Kelas 8",
+    "en": "8th year of schooling"
+   },
+   "34": {
+    "id": "Tidak diketahui",
+    "en": "Unknown"
+   },
+   "35": {
+    "id": "Tidak bisa membaca atau menulis",
+    "en": "Can't read or write"
+   },
+   "36": {
+    "id": "Bisa membaca, belum sampai kelas 4",
+    "en": "Can read without having a 4th year of schooling"
+   },
+   "37": {
+    "id": "Pendidikan dasar siklus 1 (kelas 4/5) atau setara",
+    "en": "Basic education 1st cycle (4th/5th year) or equiv."
+   },
+   "38": {
+    "id": "Pendidikan dasar siklus 2 (kelas 6/7/8) atau setara",
+    "en": "Basic Education 2nd Cycle (6th/7th/8th Year) or Equiv."
+   },
+   "39": {
+    "id": "Kursus spesialisasi teknologi",
+    "en": "Technological specialization course"
+   },
+   "40": {
+    "id": "Pendidikan tinggi — gelar (siklus 1)",
+    "en": "Higher education - degree (1st cycle)"
+   },
+   "41": {
+    "id": "Studi tinggi terspesialisasi",
+    "en": "Specialized higher studies course"
+   },
+   "42": {
+    "id": "Kursus teknik tinggi profesional",
+    "en": "Professional higher technical course"
+   },
+   "43": {
+    "id": "Pendidikan tinggi — magister (siklus 2)",
+    "en": "Higher Education - Master (2nd cycle)"
+   },
+   "44": {
+    "id": "Pendidikan tinggi — doktor (siklus 3)",
+    "en": "Higher Education - Doctorate (3rd cycle)"
+   }
+  },
+  "Father's qualification": {
+   "1": {
+    "id": "Pendidikan menengah (kelas 12) atau setara",
+    "en": "Secondary Education - 12th Year of Schooling or Eq."
+   },
+   "2": {
+    "id": "Pendidikan tinggi — gelar sarjana muda",
+    "en": "Higher Education - Bachelor's Degree"
+   },
+   "3": {
+    "id": "Pendidikan tinggi — gelar",
+    "en": "Higher Education - Degree"
+   },
+   "4": {
+    "id": "Pendidikan tinggi — magister",
+    "en": "Higher Education - Master's"
+   },
+   "5": {
+    "id": "Pendidikan tinggi — doktor",
+    "en": "Higher Education - Doctorate"
+   },
+   "6": {
+    "id": "Sedang menempuh pendidikan tinggi",
+    "en": "Frequency of Higher Education"
+   },
+   "9": {
+    "id": "Kelas 12 — tidak selesai",
+    "en": "12th Year of Schooling - Not Completed"
+   },
+   "10": {
+    "id": "Kelas 11 — tidak selesai",
+    "en": "11th Year of Schooling - Not Completed"
+   },
+   "11": {
+    "id": "Kelas 7 (sistem lama)",
+    "en": "7th Year (Old)"
+   },
+   "12": {
+    "id": "Lainnya — kelas 11",
+    "en": "Other - 11th Year of Schooling"
+   },
+   "13": {
+    "id": "Kelas 2 sekolah menengah lanjutan (program lama)",
+    "en": "2nd year complementary high school course"
+   },
+   "14": {
+    "id": "Kelas 10",
+    "en": "10th Year of Schooling"
+   },
+   "18": {
+    "id": "Kursus dagang umum",
+    "en": "General commerce course"
+   },
+   "19": {
+    "id": "Pendidikan dasar siklus 3 (kelas 9/10/11) atau setara",
+    "en": "Basic Education 3rd Cycle (9th/10th/11th Year) or Equiv."
+   },
+   "20": {
+    "id": "Kursus sekolah menengah lanjutan",
+    "en": "Complementary High School Course"
+   },
+   "22": {
+    "id": "Kursus teknik-profesional",
+    "en": "Technical-professional course"
+   },
+   "25": {
+    "id": "Sekolah menengah lanjutan — tidak selesai",
+    "en": "Complementary High School Course - not concluded"
+   },
+   "26": {
+    "id": "Kelas 7",
+    "en": "7th year of schooling"
+   },
+   "27": {
+    "id": "Siklus 2 sekolah menengah umum",
+    "en": "2nd cycle of the general high school course"
+   },
+   "29": {
+    "id": "Kelas 9 — tidak selesai",
+    "en": "9th Year of Schooling - Not Completed"
+   },
+   "30": {
+    "id": "Kelas 8",
+    "en": "8th year of schooling"
+   },
+   "31": {
+    "id": "Kursus umum administrasi dan dagang",
+    "en": "General Course of Administration and Commerce"
+   },
+   "33": {
+    "id": "Akuntansi dan administrasi tambahan",
+    "en": "Supplementary Accounting and Administration"
+   },
+   "34": {
+    "id": "Tidak diketahui",
+    "en": "Unknown"
+   },
+   "35": {
+    "id": "Tidak bisa membaca atau menulis",
+    "en": "Can't read or write"
+   },
+   "36": {
+    "id": "Bisa membaca, belum sampai kelas 4",
+    "en": "Can read without having a 4th year of schooling"
+   },
+   "37": {
+    "id": "Pendidikan dasar siklus 1 (kelas 4/5) atau setara",
+    "en": "Basic education 1st cycle (4th/5th year) or equiv."
+   },
+   "38": {
+    "id": "Pendidikan dasar siklus 2 (kelas 6/7/8) atau setara",
+    "en": "Basic Education 2nd Cycle (6th/7th/8th Year) or Equiv."
+   },
+   "39": {
+    "id": "Kursus spesialisasi teknologi",
+    "en": "Technological specialization course"
+   },
+   "40": {
+    "id": "Pendidikan tinggi — gelar (siklus 1)",
+    "en": "Higher education - degree (1st cycle)"
+   },
+   "41": {
+    "id": "Studi tinggi terspesialisasi",
+    "en": "Specialized higher studies course"
+   },
+   "42": {
+    "id": "Kursus teknik tinggi profesional",
+    "en": "Professional higher technical course"
+   },
+   "43": {
+    "id": "Pendidikan tinggi — magister (siklus 2)",
+    "en": "Higher Education - Master (2nd cycle)"
+   },
+   "44": {
+    "id": "Pendidikan tinggi — doktor (siklus 3)",
+    "en": "Higher Education - Doctorate (3rd cycle)"
+   }
+  },
+  "Mother's occupation": {
+   "0": {
+    "id": "Pelajar/mahasiswa",
+    "en": "Student"
+   },
+   "1": {
+    "id": "Anggota legislatif/eksekutif, direktur, dan manajer eksekutif",
+    "en": "Representatives of the Legislative Power and Executive Bodies, Directors, Directors and Executive Managers"
+   },
+   "2": {
+    "id": "Spesialis bidang intelektual dan ilmiah",
+    "en": "Specialists in Intellectual and Scientific Activities"
+   },
+   "3": {
+    "id": "Teknisi dan profesi tingkat menengah",
+    "en": "Intermediate Level Technicians and Professions"
+   },
+   "4": {
+    "id": "Staf administrasi",
+    "en": "Administrative staff"
+   },
+   "5": {
+    "id": "Pekerja jasa pribadi, keamanan, dan penjual",
+    "en": "Personal Services, Security and Safety Workers and Sellers"
+   },
+   "6": {
+    "id": "Petani dan pekerja terampil pertanian, perikanan, kehutanan",
+    "en": "Farmers and Skilled Workers in Agriculture, Fisheries and Forestry"
+   },
+   "7": {
+    "id": "Pekerja terampil industri, konstruksi, dan perajin",
+    "en": "Skilled Workers in Industry, Construction and Craftsmen"
+   },
+   "8": {
+    "id": "Operator mesin dan perakit",
+    "en": "Installation and Machine Operators and Assembly Workers"
+   },
+   "9": {
+    "id": "Pekerja tidak terampil",
+    "en": "Unskilled Workers"
+   },
+   "10": {
+    "id": "Profesi militer",
+    "en": "Armed Forces Professions"
+   },
+   "90": {
+    "id": "Situasi lain",
+    "en": "Other Situation"
+   },
+   "99": {
+    "id": "(kosong)",
+    "en": "(blank)"
+   },
+   "122": {
+    "id": "Profesional kesehatan",
+    "en": "Health professionals"
+   },
+   "123": {
+    "id": "Guru",
+    "en": "teachers"
+   },
+   "125": {
+    "id": "Spesialis teknologi informasi dan komunikasi (TIK)",
+    "en": "Specialists in information and communication technologies (ICT)"
+   },
+   "131": {
+    "id": "Teknisi tingkat menengah sains dan teknik",
+    "en": "Intermediate level science and engineering technicians and professions"
+   },
+   "132": {
+    "id": "Teknisi tingkat menengah kesehatan",
+    "en": "Technicians and professionals, of intermediate level of health"
+   },
+   "134": {
+    "id": "Teknisi tingkat menengah layanan hukum, sosial, olahraga, budaya",
+    "en": "Intermediate level technicians from legal, social, sports, cultural and similar services"
+   },
+   "141": {
+    "id": "Pekerja kantor, sekretaris, dan operator pengolahan data",
+    "en": "Office workers, secretaries in general and data processing operators"
+   },
+   "143": {
+    "id": "Operator data, akuntansi, statistik, keuangan, dan registrasi",
+    "en": "Data, accounting, statistical, financial services and registry-related operators"
+   },
+   "144": {
+    "id": "Staf pendukung administrasi lainnya",
+    "en": "Other administrative support staff"
+   },
+   "151": {
+    "id": "Pekerja jasa pribadi",
+    "en": "personal service workers"
+   },
+   "152": {
+    "id": "Penjual",
+    "en": "sellers"
+   },
+   "153": {
+    "id": "Pekerja perawatan pribadi",
+    "en": "Personal care workers and the like"
+   },
+   "171": {
+    "id": "Pekerja konstruksi terampil (selain listrik)",
+    "en": "Skilled construction workers and the like, except electricians"
+   },
+   "173": {
+    "id": "Pekerja terampil percetakan, instrumen presisi, perhiasan, perajin",
+    "en": "Skilled workers in printing, precision instrument manufacturing, jewelers, artisans and the like"
+   },
+   "175": {
+    "id": "Pekerja pengolahan makanan, kayu, garmen, dan kerajinan lain",
+    "en": "Workers in food processing, woodworking, clothing and other industries and crafts"
+   },
+   "191": {
+    "id": "Pekerja kebersihan",
+    "en": "cleaning workers"
+   },
+   "192": {
+    "id": "Pekerja tidak terampil pertanian, peternakan, perikanan, kehutanan",
+    "en": "Unskilled workers in agriculture, animal production, fisheries and forestry"
+   },
+   "193": {
+    "id": "Pekerja tidak terampil industri ekstraktif, konstruksi, manufaktur, transportasi",
+    "en": "Unskilled workers in extractive industry, construction, manufacturing and transport"
+   },
+   "194": {
+    "id": "Asisten penyiapan makanan",
+    "en": "Meal preparation assistants"
+   }
+  },
+  "Father's occupation": {
+   "0": {
+    "id": "Pelajar/mahasiswa",
+    "en": "Student"
+   },
+   "1": {
+    "id": "Anggota legislatif/eksekutif, direktur, dan manajer eksekutif",
+    "en": "Representatives of the Legislative Power and Executive Bodies, Directors, Directors and Executive Managers"
+   },
+   "2": {
+    "id": "Spesialis bidang intelektual dan ilmiah",
+    "en": "Specialists in Intellectual and Scientific Activities"
+   },
+   "3": {
+    "id": "Teknisi dan profesi tingkat menengah",
+    "en": "Intermediate Level Technicians and Professions"
+   },
+   "4": {
+    "id": "Staf administrasi",
+    "en": "Administrative staff"
+   },
+   "5": {
+    "id": "Pekerja jasa pribadi, keamanan, dan penjual",
+    "en": "Personal Services, Security and Safety Workers and Sellers"
+   },
+   "6": {
+    "id": "Petani dan pekerja terampil pertanian, perikanan, kehutanan",
+    "en": "Farmers and Skilled Workers in Agriculture, Fisheries and Forestry"
+   },
+   "7": {
+    "id": "Pekerja terampil industri, konstruksi, dan perajin",
+    "en": "Skilled Workers in Industry, Construction and Craftsmen"
+   },
+   "8": {
+    "id": "Operator mesin dan perakit",
+    "en": "Installation and Machine Operators and Assembly Workers"
+   },
+   "9": {
+    "id": "Pekerja tidak terampil",
+    "en": "Unskilled Workers"
+   },
+   "10": {
+    "id": "Profesi militer",
+    "en": "Armed Forces Professions"
+   },
+   "90": {
+    "id": "Situasi lain",
+    "en": "Other Situation"
+   },
+   "99": {
+    "id": "(kosong)",
+    "en": "(blank)"
+   },
+   "101": {
+    "id": "Perwira militer",
+    "en": "Armed Forces Officers"
+   },
+   "102": {
+    "id": "Bintara militer",
+    "en": "Armed Forces Sergeants"
+   },
+   "103": {
+    "id": "Personel militer lainnya",
+    "en": "Other Armed Forces personnel"
+   },
+   "112": {
+    "id": "Direktur layanan administrasi dan komersial",
+    "en": "Directors of administrative and commercial services"
+   },
+   "114": {
+    "id": "Direktur hotel, katering, perdagangan, dan jasa lain",
+    "en": "Hotel, catering, trade and other services directors"
+   },
+   "121": {
+    "id": "Spesialis ilmu fisik, matematika, teknik, dan terkait",
+    "en": "Specialists in the physical sciences, mathematics, engineering and related techniques"
+   },
+   "122": {
+    "id": "Profesional kesehatan",
+    "en": "Health professionals"
+   },
+   "123": {
+    "id": "Guru",
+    "en": "teachers"
+   },
+   "124": {
+    "id": "Specialists in finance, accounting, administrative organization, public and commercial relations",
+    "en": "Specialists in finance, accounting, administrative organization, public and commercial relations"
+   },
+   "131": {
+    "id": "Teknisi tingkat menengah sains dan teknik",
+    "en": "Intermediate level science and engineering technicians and professions"
+   },
+   "132": {
+    "id": "Teknisi tingkat menengah kesehatan",
+    "en": "Technicians and professionals, of intermediate level of health"
+   },
+   "134": {
+    "id": "Teknisi tingkat menengah layanan hukum, sosial, olahraga, budaya",
+    "en": "Intermediate level technicians from legal, social, sports, cultural and similar services"
+   },
+   "135": {
+    "id": "Information and communication technology technicians",
+    "en": "Information and communication technology technicians"
+   },
+   "141": {
+    "id": "Pekerja kantor, sekretaris, dan operator pengolahan data",
+    "en": "Office workers, secretaries in general and data processing operators"
+   },
+   "143": {
+    "id": "Operator data, akuntansi, statistik, keuangan, dan registrasi",
+    "en": "Data, accounting, statistical, financial services and registry-related operators"
+   },
+   "144": {
+    "id": "Staf pendukung administrasi lainnya",
+    "en": "Other administrative support staff"
+   },
+   "151": {
+    "id": "Pekerja jasa pribadi",
+    "en": "personal service workers"
+   },
+   "152": {
+    "id": "Penjual",
+    "en": "sellers"
+   },
+   "153": {
+    "id": "Pekerja perawatan pribadi",
+    "en": "Personal care workers and the like"
+   },
+   "154": {
+    "id": "Protection and security services personnel",
+    "en": "Protection and security services personnel"
+   },
+   "161": {
+    "id": "Market-oriented farmers and skilled agricultural and animal production workers",
+    "en": "Market-oriented farmers and skilled agricultural and animal production workers"
+   },
+   "163": {
+    "id": "Farmers, livestock keepers, fishermen, hunters and gatherers, subsistence",
+    "en": "Farmers, livestock keepers, fishermen, hunters and gatherers, subsistence"
+   },
+   "171": {
+    "id": "Pekerja konstruksi terampil (selain listrik)",
+    "en": "Skilled construction workers and the like, except electricians"
+   },
+   "172": {
+    "id": "Skilled workers in metallurgy, metalworking and similar",
+    "en": "Skilled workers in metallurgy, metalworking and similar"
+   },
+   "174": {
+    "id": "Skilled workers in electricity and electronics",
+    "en": "Skilled workers in electricity and electronics"
+   },
+   "175": {
+    "id": "Pekerja pengolahan makanan, kayu, garmen, dan kerajinan lain",
+    "en": "Workers in food processing, woodworking, clothing and other industries and crafts"
+   },
+   "181": {
+    "id": "Fixed plant and machine operators",
+    "en": "Fixed plant and machine operators"
+   },
+   "182": {
+    "id": "assembly workers",
+    "en": "assembly workers"
+   },
+   "183": {
+    "id": "Vehicle drivers and mobile equipment operators",
+    "en": "Vehicle drivers and mobile equipment operators"
+   },
+   "192": {
+    "id": "Pekerja tidak terampil pertanian, peternakan, perikanan, kehutanan",
+    "en": "Unskilled workers in agriculture, animal production, fisheries and forestry"
+   },
+   "193": {
+    "id": "Pekerja tidak terampil industri ekstraktif, konstruksi, manufaktur, transportasi",
+    "en": "Unskilled workers in extractive industry, construction, manufacturing and transport"
+   },
+   "194": {
+    "id": "Asisten penyiapan makanan",
+    "en": "Meal preparation assistants"
+   },
+   "195": {
+    "id": "Pengemudi dan operator kendaraan",
+    "en": "Street vendors (except food) and street service providers"
+   }
+  }
+ }
+}

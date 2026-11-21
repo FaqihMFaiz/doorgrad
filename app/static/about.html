@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Metrik, batasan, dan asal data model prediksi status akademik.">
+<meta name="color-scheme" content="light">
+<title>Tentang Model · DoorGrad</title>
+<link rel="preload" href="/static/fonts/crimson-pro-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/atkinson-hyperlegible-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="/static/assets/Logo%20Only.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/css/base.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Lewati ke konten utama</a>
+
+<header class="site-header">
+  <div class="bar">
+    <a class="brand" href="/" aria-label="DoorGrad — beranda">
+      <img class="brand-mark" src="/static/assets/Logo%20Only.svg" alt="" width="30" height="32">
+      <img class="brand-type" src="/static/assets/Text%20only.svg" alt="DoorGrad" height="18">
+    </a>
+    <nav aria-label="Navigasi utama">
+      <a href="/">Beranda</a>
+      <a href="/predict">Prediksi</a>
+      <a href="/batch">Batch</a>
+      <a href="/about" aria-current="page">Tentang model</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <p class="eyebrow">Transparansi</p>
+  <h1 class="h-sub">Tentang model</h1>
+  <p class="lead" class="mt-3">Angka di halaman ini diukur pada data uji yang tidak dipakai saat pelatihan, bukan pada data latih.</p>
+
+  <section id="model-info" class="card" class="mt-5" aria-live="polite">
+    <p class="muted">Memuat informasi model…</p>
+  </section>
+
+  <p class="note" class="mt-5">
+    Model dilatih dari dataset publik <em>Predict Students' Dropout and Academic Success</em> (UCI id 697), sehingga kategori pendidikan dan pekerjaan mengikuti sistem di Portugal. Probabilitas belum terkalibrasi penuh.
+  </p>
+</main>
+
+<footer>Perkiraan statistik · Bukan keputusan akademik</footer>
+<script type="module" src="/static/js/about.js"></script>
+</body>
+</html>

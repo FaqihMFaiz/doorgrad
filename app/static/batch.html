@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Prediksi status akademik untuk banyak mahasiswa sekaligus dari berkas CSV.">
+<meta name="color-scheme" content="light">
+<title>Prediksi Batch · DoorGrad</title>
+<link rel="preload" href="/static/fonts/crimson-pro-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/atkinson-hyperlegible-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="/static/assets/Logo%20Only.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/css/base.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Lewati ke konten utama</a>
+
+<header class="site-header">
+  <div class="bar">
+    <a class="brand" href="/" aria-label="DoorGrad — beranda">
+      <img class="brand-mark" src="/static/assets/Logo%20Only.svg" alt="" width="30" height="32">
+      <img class="brand-type" src="/static/assets/Text%20only.svg" alt="DoorGrad" height="18">
+    </a>
+    <nav aria-label="Navigasi utama">
+      <a href="/">Beranda</a>
+      <a href="/predict">Prediksi</a>
+      <a href="/batch" aria-current="page">Batch</a>
+      <a href="/about">Tentang model</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <p class="eyebrow">Prediksi banyak mahasiswa</p>
+  <h1 class="h-sub">Unggah CSV</h1>
+  <p class="lead" class="mt-3">Unduh templat, isi 33 kolom, lalu unggah berkas CSV UTF-8. Batas: 2 MB dan 2.000 baris per berkas.</p>
+
+  <div class="button-row">
+    <a class="button secondary" href="/api/predict/batch/template">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg>
+      Unduh template CSV
+    </a>
+  </div>
+
+  <section class="card" class="mt-5">
+    <form id="upload-form">
+      <div class="field">
+        <label for="csv">Berkas CSV <span class="req" aria-hidden="true">*</span></label>
+        <input id="csv" name="csv" type="file" accept=".csv,text/csv" required aria-describedby="csv-help">
+        <small id="csv-help">Pemisah koma, encoding UTF-8. Baris pertama harus berisi header sesuai template.</small>
+      </div>
+      <div class="button-row">
+        <button id="upload" class="button" type="submit">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V8M7 13l5-5 5 5M5 4h14"/></svg>
+          Proses prediksi
+        </button>
+      </div>
+    </form>
+    <div id="output" aria-live="polite" role="status"></div>
+  </section>
+</main>
+
+<footer>Data masukan tidak disimpan. Hanya hasil prediksi yang dicatat.</footer>
+<script type="module" src="/static/js/batch.js"></script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+[
+  {
+    "id": 1,
+    "label": "Profil 1 (pengangguran 7.6%, inflasi 2.6%, GDP 0.32)",
+    "unemployment_rate": 7.6,
+    "inflation_rate": 2.6,
+    "gdp": 0.32,
+    "n_train_rows": 571,
+    "is_default": true
+  },
+  {
+    "id": 2,
+    "label": "Profil 2 (pengangguran 9.4%, inflasi -0.8%, GDP -3.12)",
+    "unemployment_rate": 9.4,
+    "inflation_rate": -0.8,
+    "gdp": -3.12,
+    "n_train_rows": 533,
+    "is_default": false
+  },
+  {
+    "id": 3,
+    "label": "Profil 3 (pengangguran 10.8%, inflasi 1.4%, GDP 1.74)",
+    "unemployment_rate": 10.8,
+    "inflation_rate": 1.4,
+    "gdp": 1.74,
+    "n_train_rows": 525,
+    "is_default": false
+  },
+  {
+    "id": 4,
+    "label": "Profil 4 (pengangguran 12.4%, inflasi 0.5%, GDP 1.79)",
+    "unemployment_rate": 12.4,
+    "inflation_rate": 0.5,
+    "gdp": 1.79,
+    "n_train_rows": 445,
+    "is_default": false
+  },
+  {
+    "id": 5,
+    "label": "Profil 5 (pengangguran 12.7%, inflasi 3.7%, GDP -1.70)",
+    "unemployment_rate": 12.7,
+    "inflation_rate": 3.7,
+    "gdp": -1.7,
+    "n_train_rows": 419,
+    "is_default": false
+  },
+  {
+    "id": 6,
+    "label": "Profil 6 (pengangguran 11.1%, inflasi 0.6%, GDP 2.02)",
+    "unemployment_rate": 11.1,
+    "inflation_rate": 0.6,
+    "gdp": 2.02,
+    "n_train_rows": 414,
+    "is_default": false
+  },
+  {
+    "id": 7,
+    "label": "Profil 7 (pengangguran 15.5%, inflasi 2.8%, GDP -4.06)",
+    "unemployment_rate": 15.5,
+    "inflation_rate": 2.8,
+    "gdp": -4.06,
+    "n_train_rows": 397,
+    "is_default": false
+  },
+  {
+    "id": 8,
+    "label": "Profil 8 (pengangguran 13.9%, inflasi -0.3%, GDP 0.79)",
+    "unemployment_rate": 13.9,
+    "inflation_rate": -0.3,
+    "gdp": 0.79,
+    "n_train_rows": 390,
+    "is_default": false
+  },
+  {
+    "id": 9,
+    "label": "Profil 9 (pengangguran 8.9%, inflasi 1.4%, GDP 3.51)",
+    "unemployment_rate": 8.9,
+    "inflation_rate": 1.4,
+    "gdp": 3.51,
+    "n_train_rows": 368,
+    "is_default": false
+  },
+  {
+    "id": 10,
+    "label": "Profil 10 (pengangguran 16.2%, inflasi 0.3%, GDP -0.92)",
+    "unemployment_rate": 16.2,
+    "inflation_rate": 0.3,
+    "gdp": -0.92,
+    "n_train_rows": 362,
+    "is_default": false
+  }
+]

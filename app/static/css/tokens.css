@@ -1,0 +1,86 @@
+/* Design tokens — DoorGrad
+   Palet inti: olive, choco, beige, black. Turunan hanya tint/shade dari empat warna itu. */
+:root {
+  /* inti */
+  --olive: #6B8E5A;
+  --choco: #5B3A2E;
+  --beige: #EADCC8;
+  --black: #000000;
+
+  /* turunan */
+  --beige-light: #F8F2E7;
+  --beige-paper: #FBF7F0;
+  --beige-dark: #D9C7AA;
+  --beige-line: #E4D6BE;
+  --olive-dark: #4F6B41;
+  --olive-deep: #3C5331;
+  --olive-light: #DCE6D3;
+  --olive-wash: #EDF2E7;
+  --choco-deep: #3F2820;
+  --choco-mid: #A38B7B;
+  --choco-soft: #6F5648;
+
+  /* peran semantik */
+  --bg: var(--beige);
+  --bg-glow: rgba(107, 142, 90, .10);
+  --surface: var(--beige-paper);
+  --surface-alt: var(--beige-light);
+  --border: var(--beige-line);
+  --border-strong: var(--beige-dark);
+  --text: #17120F;
+  --text-soft: #3D2F28;
+  --text-muted: #6F5648;
+  --heading: var(--choco);
+  --header-bg: var(--choco);
+  --header-text: var(--beige);
+  --link: var(--olive-dark);
+  --focus-ring: #1F2A19;
+
+  /* tombol */
+  --btn-primary-bg: var(--olive);
+  --btn-primary-text: #0B0B0B;
+  --btn-primary-hover: var(--olive-dark);
+  --btn-primary-hover-text: var(--beige-paper);
+
+  /* kelas prediksi */
+  --class-graduate: var(--olive);
+  --class-enrolled: var(--choco-mid);
+  --class-dropout: var(--choco);
+
+  /* tipografi — self-hosted, tanpa CDN agar jalan offline di jaringan kampus */
+  --font-body: "Atkinson Hyperlegible", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-heading: "Crimson Pro", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  --step--1: clamp(.78rem, .76rem + .1vw, .84rem);
+  --step-0: clamp(.98rem, .95rem + .15vw, 1.05rem);
+  --step-1: clamp(1.12rem, 1.06rem + .3vw, 1.25rem);
+  --step-2: clamp(1.35rem, 1.2rem + .7vw, 1.7rem);
+  --step-3: clamp(1.7rem, 1.4rem + 1.4vw, 2.3rem);
+  --step-4: clamp(2.1rem, 1.5rem + 3vw, 3.5rem);
+
+  /* ruang, bentuk, bayangan */
+  --space-1: .35rem;
+  --space-2: .6rem;
+  --space-3: .9rem;
+  --space-4: 1.3rem;
+  --space-5: 1.9rem;
+  --space-6: 2.6rem;
+  --space-7: 3.6rem;
+
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  --shadow-xs: 0 1px 2px rgba(63, 40, 32, .06);
+  --shadow-sm: 0 2px 6px rgba(63, 40, 32, .07), 0 1px 2px rgba(63, 40, 32, .05);
+  --shadow-md: 0 10px 26px -14px rgba(63, 40, 32, .35), 0 2px 6px rgba(63, 40, 32, .05);
+  --ring: 0 0 0 3px var(--bg), 0 0 0 6px var(--focus-ring);
+
+  --ease: cubic-bezier(.2, .7, .3, 1);
+  --dur: 180ms;
+
+  --wrap: 1080px;
+  --measure: 66ch;
+}

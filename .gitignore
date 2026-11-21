@@ -1,0 +1,15 @@
+# Secret & environment
+.env
+.venv/
+.venv-ml/
+
+# Cache Python & tes
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Folder scratch lokal
+.scratch/
+
+# Database lokal (opsional, tergantung apakah mau dibagikan)
+app.db

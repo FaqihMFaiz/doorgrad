@@ -1,0 +1,18 @@
+{
+  "model_name": "LogReg",
+  "version": "logreg-v1",
+  "classes": ["Dropout", "Enrolled", "Graduate"],
+  "metrics": {"macro_f1": 0.6947, "accuracy": 0.7299, "recall_dropout": 0.6796, "mcc": 0.5849, "log_loss": 0.6382},
+  "metrics_ci95": {"macro_f1": [0.661, 0.724], "recall_dropout": [0.623, 0.734], "mcc": [0.541, 0.628]},
+  "per_class": {"Dropout": {"precision": 0.828, "recall": 0.680, "f1": 0.747}, "Enrolled": {"precision": 0.417, "recall": 0.660, "f1": 0.511}, "Graduate": {"precision": 0.870, "recall": 0.787, "f1": 0.827}},
+  "evaluated_on": "data uji 885 baris (split 80/20 stratified, seed 42)",
+  "cross_validation": {"scheme": "RepeatedStratifiedKFold 5x3", "macro_f1": 0.7113, "macro_f1_std": 0.0132, "accuracy": 0.7522, "recall_dropout": 0.7347, "mcc": 0.6087, "log_loss": 0.6128},
+  "baseline": {"model": "DummyClassifier(most_frequent)", "macro_f1": 0.2221, "accuracy": 0.4994},
+  "limitations": ["Data berasal dari institusi di Portugal.", "Probabilitas bersifat indikatif dan belum terkalibrasi penuh.", "Kelas Enrolled paling sulit diprediksi.", "Model belum melalui tuning hyperparameter.", "Sistem hanya relevan setelah mahasiswa menyelesaikan semester 1 dan 2."],
+  "dataset": "Predict Students' Dropout and Academic Success (UCI id 697, 4424 baris)",
+  "artifact_sha256": "e0526572a22ee82ba737648cf3e48a49bf535546861d5f27682de186a5dbba19",
+  "golden_check": "Cocok dengan tests/fixtures/golden.csv pada toleransi 1e-6 (selisih maksimum 3.3e-16).",
+  "metrics_source": "Notebook Doorgrad.ipynb, sel evaluasi akhir (classification_report + bootstrap 95% CI) dan sel cross-validation.",
+  "model_selection": "Dipilih lewat aturan 1-SE: HistGB unggul tipis di CV (0.7134) tetapi LogReg (0.7113) berada dalam satu standard error, sehingga model paling sederhana dipilih.",
+  "notes": "Log loss dihitung pada model dengan class_weight='balanced', jadi probabilitas belum terkalibrasi penuh."
+}

@@ -1,0 +1,116 @@
+{
+  "Application order": {
+    "min": 0.0,
+    "max": 9.0,
+    "p1": 1.0,
+    "p99": 6.0
+  },
+  "Previous qualification (grade)": {
+    "min": 95.0,
+    "max": 190.0,
+    "p1": 100.0,
+    "p99": 170.0
+  },
+  "Admission grade": {
+    "min": 95.0,
+    "max": 190.0,
+    "p1": 99.0,
+    "p99": 166.83099999999988
+  },
+  "Age at enrollment": {
+    "min": 17.0,
+    "max": 70.0,
+    "p1": 18.0,
+    "p99": 50.0
+  },
+  "Curricular units 1st sem (credited)": {
+    "min": 0.0,
+    "max": 20.0,
+    "p1": 0.0,
+    "p99": 13.0
+  },
+  "Curricular units 1st sem (enrolled)": {
+    "min": 0.0,
+    "max": 26.0,
+    "p1": 0.0,
+    "p99": 17.0
+  },
+  "Curricular units 1st sem (evaluations)": {
+    "min": 0.0,
+    "max": 45.0,
+    "p1": 0.0,
+    "p99": 21.0
+  },
+  "Curricular units 1st sem (approved)": {
+    "min": 0.0,
+    "max": 26.0,
+    "p1": 0.0,
+    "p99": 15.0
+  },
+  "Curricular units 1st sem (grade)": {
+    "min": 0.0,
+    "max": 18.875,
+    "p1": 0.0,
+    "p99": 16.0
+  },
+  "Curricular units 1st sem (without evaluations)": {
+    "min": 0.0,
+    "max": 12.0,
+    "p1": 0.0,
+    "p99": 3.0
+  },
+  "Curricular units 2nd sem (credited)": {
+    "min": 0.0,
+    "max": 19.0,
+    "p1": 0.0,
+    "p99": 11.0
+  },
+  "Curricular units 2nd sem (enrolled)": {
+    "min": 0.0,
+    "max": 23.0,
+    "p1": 0.0,
+    "p99": 13.769999999999527
+  },
+  "Curricular units 2nd sem (evaluations)": {
+    "min": 0.0,
+    "max": 33.0,
+    "p1": 0.0,
+    "p99": 19.0
+  },
+  "Curricular units 2nd sem (approved)": {
+    "min": 0.0,
+    "max": 20.0,
+    "p1": 0.0,
+    "p99": 12.0
+  },
+  "Curricular units 2nd sem (grade)": {
+    "min": 0.0,
+    "max": 18.57142857,
+    "p1": 0.0,
+    "p99": 16.0
+  },
+  "Curricular units 2nd sem (without evaluations)": {
+    "min": 0.0,
+    "max": 12.0,
+    "p1": 0.0,
+    "p99": 4.0
+  },
+  "Unemployment rate": {
+    "min": 7.6,
+    "max": 16.2,
+    "p1": 7.6,
+    "p99": 16.2
+  },
+  "Inflation rate": {
+    "min": -0.8,
+    "max": 3.7,
+    "p1": -0.8,
+    "p99": 3.7
+  },
+  "GDP": {
+    "min": -4.06,
+    "max": 3.51,
+    "p1": -4.06,
+    "p99": 3.51
+  }
+}
