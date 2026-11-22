@@ -1,0 +1,120 @@
+{
+  "baik": {
+    "input": {
+      "kebutuhan_khusus": false,
+      "pilihan_prodi": 1,
+      "rumpun_prodi": "Teknik / Informatika",
+      "seleksi_persen": 70,
+      "jenis_kelamin": "Perempuan",
+      "tahun_lahir": 2005,
+      "tahun_masuk": 2023,
+      "status_nikah": "Belum menikah",
+      "jalur_masuk": "SNBP",
+      "kelas": "Reguler (pagi/siang)",
+      "pendidikan_sebelumnya": "SMA / SMK / MA / Paket C",
+      "rapor_rata2": 85,
+      "pendidikan_ayah": "SMA / SMK / MA / Paket C",
+      "pendidikan_ibu": "SMA / SMK / MA / Paket C",
+      "pekerjaan_ayah": "Pimpinan / manajer / pejabat",
+      "pekerjaan_ibu": "Staf administrasi / tata usaha",
+      "domisili_luar_kota": false,
+      "status_ukt": "Lunas tepat waktu",
+      "beasiswa": true,
+      "khs": {
+        "1": {
+          "diambil": 7,
+          "lulus": 7,
+          "ips": 3.6
+        },
+        "2": {
+          "diambil": 7,
+          "lulus": 7,
+          "ips": 3.5
+        }
+      }
+    },
+    "p_dropout": 0.0,
+    "berisiko": false,
+    "band": "Rendah"
+  },
+  "risiko": {
+    "input": {
+      "kebutuhan_khusus": false,
+      "pilihan_prodi": 3,
+      "rumpun_prodi": "Teknik / Informatika",
+      "seleksi_persen": 45,
+      "jenis_kelamin": "Laki-laki",
+      "tahun_lahir": 2002,
+      "tahun_masuk": 2023,
+      "status_nikah": "Belum menikah",
+      "jalur_masuk": "Mandiri",
+      "kelas": "Karyawan (sore/malam)",
+      "pendidikan_sebelumnya": "SMA / SMK / MA / Paket C",
+      "rapor_rata2": 70,
+      "pendidikan_ayah": "SD",
+      "pendidikan_ibu": "Tidak diketahui",
+      "pekerjaan_ayah": "Buruh lepas / pekerja kasar",
+      "pekerjaan_ibu": "Tidak bekerja / ibu rumah tangga / pensiun / sudah meninggal / tidak diketahui",
+      "domisili_luar_kota": true,
+      "status_ukt": "Masih menunggak",
+      "beasiswa": false,
+      "khs": {
+        "1": {
+          "diambil": 7,
+          "lulus": 3,
+          "ips": 1.7,
+          "tanpa_nilai": 2
+        },
+        "2": {
+          "diambil": 6,
+          "lulus": 2,
+          "ips": 1.4,
+          "tanpa_nilai": 3
+        }
+      }
+    },
+    "p_dropout": 0.9548,
+    "berisiko": true,
+    "band": "Tinggi"
+  },
+  "pindahan": {
+    "input": {
+      "kebutuhan_khusus": false,
+      "pilihan_prodi": 1,
+      "rumpun_prodi": "Teknik / Informatika",
+      "seleksi_persen": 70,
+      "jenis_kelamin": "Laki-laki",
+      "tahun_lahir": 2001,
+      "tahun_masuk": 2023,
+      "status_nikah": "Belum menikah",
+      "jalur_masuk": "Pindahan / ganti prodi",
+      "kelas": "Reguler (pagi/siang)",
+      "pendidikan_sebelumnya": "Diploma / pernah kuliah",
+      "rapor_rata2": 78,
+      "pendidikan_ayah": "SMP",
+      "pendidikan_ibu": "SMP",
+      "pekerjaan_ayah": "Petani / peternak / nelayan / pekebun",
+      "pekerjaan_ibu": "Pedagang / pelayanan jasa / keamanan",
+      "domisili_luar_kota": true,
+      "status_ukt": "Lunas tapi sempat terlambat",
+      "beasiswa": false,
+      "khs": {
+        "1": {
+          "diambil": 6,
+          "lulus": 5,
+          "ips": 2.9,
+          "diakui": 3
+        },
+        "2": {
+          "diambil": 6,
+          "lulus": 5,
+          "ips": 3.0,
+          "diakui": 3
+        }
+      }
+    },
+    "p_dropout": 0.1755,
+    "berisiko": false,
+    "band": "Rendah"
+  }
+}

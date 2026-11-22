@@ -1,28 +1,53 @@
+"""Pengujian regresi terhadap berkas rujukan model/golden_cases.json.
+
+Memastikan p_dropout, band, dan status berisiko dari setiap kasus
+identik dengan rujukan dalam toleransi 1e-3.
+"""
+import json
 from pathlib import Path
-import numpy as np
-import pandas as pd
 import pytest
-from app.main import USER_FIELD_TO_COLUMN, MACRO_FIELD_TO_COLUMN, build_rows, run_predictions, macro_profiles
+from app.inference import predict_student, ARTIFACT, THRESHOLD
 
-GOLDEN = Path(__file__).parent / 'fixtures/golden.csv'
-TOLERANCE = 1e-6
+ROOT = Path(__file__).resolve().parent.parent
+GOLDEN_PATH = ROOT / "model" / "golden_cases.json"
 
-@pytest.fixture(scope='module')
-def golden():
-    assert GOLDEN.exists(), 'tests/fixtures/golden.csv belum tersedia'
-    return pd.read_csv(GOLDEN)
 
-def test_golden_probabilities_match_notebook(golden):
-    """Prediksi API harus identik dengan probabilitas referensi notebook (toleransi 1e-6)."""
-    columns = list(USER_FIELD_TO_COLUMN.values()) + list(MACRO_FIELD_TO_COLUMN.values())
-    reference = golden[['p_Dropout', 'p_Enrolled', 'p_Graduate']].to_numpy()
-    rows = []
-    for record in golden[columns].to_dict('records'):
-        answers = {field: record[column] for field, column in USER_FIELD_TO_COLUMN.items()}
-        macro = {field: record[MACRO_FIELD_TO_COLUMN[field]] for field in MACRO_FIELD_TO_COLUMN}
-        rows.append(build_rows(answers, macro))
-    frame = pd.concat(rows, ignore_index=True)
-    probabilities = run_predictions(frame)
-    produced = np.array([[p[c] for c in ('Dropout', 'Enrolled', 'Graduate')] for p in probabilities])
-    diff = np.abs(produced - reference).max()
-    assert diff <= TOLERANCE, f'selisih maksimum {diff:.6g} melebihi toleransi {TOLERANCE}'
+@pytest.fixture(scope="module")
+def golden_data():
+    assert GOLDEN_PATH.exists(), f"Berkas golden_cases.json tidak ditemukan di {GOLDEN_PATH}"
+    with open(GOLDEN_PATH, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def test_golden_cases_regression(golden_data):
+    """Setiap kasus rujukan (baik, risiko, pindahan) harus cocok toleransi 1e-3."""
+    for case_name, expected in golden_data.items():
+        result = predict_student(expected["input"])
+
+        diff = abs(result["p_dropout"] - expected["p_dropout"])
+        assert diff < 1e-3, (
+            f"Kasus '{case_name}': p_dropout={result['p_dropout']} berbeda dari "
+            f"harapan={expected['p_dropout']} dengan selisih {diff:.6f} (melebihi toleransi 1e-3)"
+        )
+
+        assert result["band"] == expected["band"], (
+            f"Kasus '{case_name}': band={result['band']} tidak cocok dengan harapan={expected['band']}"
+        )
+
+        assert result["berisiko"] == expected["berisiko"], (
+            f"Kasus '{case_name}': berisiko={result['berisiko']} tidak cocok dengan harapan={expected['berisiko']}"
+        )
+
+
+def test_golden_cases_factors(golden_data):
+    """Setiap kasus harus menghasilkan 3 sampai 6 faktor utama dengan label ramah."""
+    for case_name, expected in golden_data.items():
+        result = predict_student(expected["input"])
+        factors = result["faktor_utama"]
+        assert 3 <= len(factors) <= 6
+        for f in factors:
+            assert "fitur" in f
+            assert "label" in f
+            assert "kontribusi" in f
+            assert "arah" in f
+            assert isinstance(f["efek_positif_risiko"], bool)

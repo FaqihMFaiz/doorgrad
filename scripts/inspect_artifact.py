@@ -1,11 +1,25 @@
+"""Inspeksi artefak model baru model_dropout_id_ready.joblib."""
 from pathlib import Path
-import joblib, json, warnings
-warnings.simplefilter('ignore')
-root=Path(__file__).resolve().parents[1]
-b=joblib.load(root/'model/model_status_akademik.joblib')
-p=b['pipeline']; nominal=list(b['nominal']); enc=p.named_steps['pre'].named_transformers_['nom']
-allowed={}
-for col,cats in zip(nominal,enc.categories_): allowed[col]=[int(x) for x in cats]
-(root/'config/allowed_values.json').write_text(json.dumps(allowed,indent=2),encoding='utf8')
-print('exported',len(allowed),'nominal columns and',sum(map(len,allowed.values())),'codes')
-print('features',len(b['features']),'classes',b['classes'],'sklearn',__import__('sklearn').__version__)
+import json
+import joblib
+import sklearn
+
+ROOT = Path(__file__).resolve().parents[1]
+MODEL_PATH = ROOT / "model" / "model_dropout_id_ready.joblib"
+MAPS_PATH = ROOT / "model" / "harmonization_maps.json"
+
+b = joblib.load(MODEL_PATH)
+with open(MAPS_PATH, "r", encoding="utf-8") as f:
+    maps = json.load(f)
+
+print("=== Artefak Model Dropout ID Ready ===")
+print("Model Name     :", b.get("model_name"))
+print("Variant        :", b.get("variant"))
+print("Schema Version :", b.get("schema_version"))
+print("Threshold      :", b.get("threshold"))
+print("Risk Bands     :", b.get("risk_bands"))
+print("Features (25)  :", b.get("features"))
+print("Metrics Test   :", b.get("metrics_test"))
+print("Assumptions    :", b.get("assumptions"))
+print("Scikit-Learn   :", sklearn.__version__)
+print("Form Options   :", list(maps.get("form_options", {}).keys()))

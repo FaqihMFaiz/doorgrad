@@ -1,165 +1,143 @@
 const root = document.querySelector('#model-info');
 
-const LABELS = [
-  ['macro_f1', 'Macro-F1', true],
-  ['accuracy', 'Accuracy', false],
-  ['recall_dropout', 'Recall Dropout', false],
-  ['mcc', 'MCC', false],
-  ['log_loss', 'Log loss', false],
+const METRIC_LABELS = [
+  ['pr_auc', 'PR-AUC (Area Under Precision-Recall Curve)'],
+  ['roc_auc', 'ROC-AUC'],
+  ['f1', 'F1-Score (Dropout)'],
+  ['recall', 'Recall (Sensitivitas Dropout)'],
+  ['precision', 'Precision (Ketepatan)'],
+  ['mcc', 'Matthews Correlation Coefficient (MCC)'],
+  ['brier', 'Brier Score Loss (Kalibrasi Probabilitas)'],
 ];
 
-function fmt(value) {
-  return typeof value === 'number' ? value.toFixed(3).replace('.', ',') : String(value);
+function fmt(val, digits = 3) {
+  if (typeof val === 'number') {
+    return val.toFixed(digits).replace('.', ',');
+  }
+  return String(val ?? '-');
 }
 
-function metricCard(label, value, ci) {
+function metricCard(label, val) {
   const wrap = document.createElement('dl');
   wrap.className = 'metric';
   const dt = document.createElement('dt');
   dt.textContent = label;
   const dd = document.createElement('dd');
-  dd.textContent = fmt(value);
-  if (ci) {
-    const span = document.createElement('span');
-    span.className = 'ci';
-    span.textContent = '95% CI ' + fmt(ci[0]) + '–' + fmt(ci[1]);
-    dd.append(span);
-  }
+  dd.textContent = fmt(val);
   wrap.append(dt, dd);
   return wrap;
 }
 
-function table(headers, rows) {
-  const wrap = document.createElement('div');
-  wrap.className = 'table-wrap';
-  const el = document.createElement('table');
-  const thead = document.createElement('thead');
-  const headRow = document.createElement('tr');
-  for (const text of headers) {
-    const th = document.createElement('th');
-    th.scope = 'col';
-    th.textContent = text;
-    headRow.append(th);
-  }
-  thead.append(headRow);
-  const tbody = document.createElement('tbody');
-  for (const row of rows) {
-    const tr = document.createElement('tr');
-    for (const value of row) {
-      const td = document.createElement('td');
-      td.textContent = value;
-      tr.append(td);
-    }
-    tbody.append(tr);
-  }
-  el.append(thead, tbody);
-  wrap.append(el);
-  return wrap;
-}
-
 fetch('/api/model-info')
-  .then((response) => {
-    if (!response.ok) throw new Error('gagal');
-    return response.json();
+  .then((res) => {
+    if (!res.ok) throw new Error('Gagal memuat metadata model.');
+    return res.json();
   })
   .then((data) => {
     root.replaceChildren();
 
+    // 1. Header Informasi Model
     const head = document.createElement('div');
     head.className = 'section-head';
-    head.classList.add('plain-list');
-    const eyebrow = document.createElement('p');
-    eyebrow.className = 'eyebrow';
-    eyebrow.textContent = 'Model aktif';
-    const title = document.createElement('h2');
-    title.textContent = (data.model_name || 'Model') + ' · ' + (data.version || '');
-    head.append(eyebrow, title);
+    head.innerHTML = `
+      <p class="eyebrow">Arsitektur & Konfigurasi</p>
+      <h2>${data.model_name || 'Logistic Regression (Calibrated)'} · Versi Skema ${data.schema_version || 'h1.0'}</h2>
+      <p class="lead" style="font-size:1rem; margin-top:0.35rem;">
+        Varian: <strong>${data.variant || 'Harmonisasi Indonesia'}</strong> (25 Fitur, target biner Dropout vs Bukan).
+      </p>
+    `;
     root.append(head);
 
-    if (data.evaluated_on) {
-      const note = document.createElement('p');
-      note.className = 'muted';
-      note.textContent = 'Dievaluasi pada ' + data.evaluated_on + '.';
-      root.append(note);
-    }
+    // 2. Metrik Uji (metrics_test)
+    const metricsTitle = document.createElement('h3');
+    metricsTitle.className = 'h-small';
+    metricsTitle.style.marginTop = '1.75rem';
+    metricsTitle.textContent = 'Metrik Evaluasi pada Data Uji Independen';
+    root.append(metricsTitle);
 
     const grid = document.createElement('div');
     grid.className = 'metric-grid';
-    const ci = data.metrics_ci95 || {};
-    for (const [key, label, hasCi] of LABELS) {
-      const value = (data.metrics || {})[key];
-      if (value === undefined) continue;
-      grid.append(metricCard(label, value, hasCi ? ci[key] : null));
+    grid.style.marginTop = '0.75rem';
+
+    const testMetrics = data.metrics_test || {};
+    for (const [key, label] of METRIC_LABELS) {
+      if (testMetrics[key] !== undefined) {
+        grid.append(metricCard(label, testMetrics[key]));
+      }
     }
     root.append(grid);
 
-    if (data.per_class) {
-      const h = document.createElement('h2');
-      h.className = 'h-small';
-      h.textContent = 'Metrik per kelas';
-      const rows = Object.entries(data.per_class).map(([name, m]) => [
-        name, fmt(m.precision), fmt(m.recall), fmt(m.f1),
-      ]);
-      root.append(h, table(['Kelas', 'Precision', 'Recall', 'F1'], rows));
-    }
+    // 3. Batas Ambang & Band Risiko
+    const thresholdCard = document.createElement('div');
+    thresholdCard.className = 'card';
+    thresholdCard.style.marginTop = '1.75rem';
+    thresholdCard.style.background = 'var(--surface-sunken)';
+    thresholdCard.style.padding = '1.25rem';
 
-    if (data.cross_validation) {
-      const cv = data.cross_validation;
-      const p = document.createElement('p');
-      p.className = 'muted';
-      p.classList.add('mt-4');
-      p.textContent = 'Cross-validation ' + (cv.scheme || '') + ': Macro-F1 ' + fmt(cv.macro_f1) +
-        ' ± ' + fmt(cv.macro_f1_std) + '; accuracy ' + fmt(cv.accuracy) + '.';
-      root.append(p);
-    }
+    const thr = data.threshold || 0.3361;
+    const bands = data.risk_bands || {};
+    const sedangMin = bands.sedang_min || (thr * 0.6);
 
-    if (data.baseline) {
-      const p = document.createElement('p');
-      p.className = 'muted';
-      p.textContent = 'Sebagai pembanding, baseline ' + data.baseline.model + ' hanya mencapai Macro-F1 ' +
-        fmt(data.baseline.macro_f1) + ' dan accuracy ' + fmt(data.baseline.accuracy) + '.';
-      root.append(p);
-    }
+    thresholdCard.innerHTML = `
+      <h3 class="h-small" style="margin-top:0;">Konfigurasi Klasifikasi Band Risiko</h3>
+      <p style="font-size:0.95rem; line-height:1.6; margin-top:0.5rem;">
+        Untuk menghindari ilusi presisi probabilitas absolut pada data baru, keluaran model dipartisi ke dalam <strong>tiga band risiko</strong>:
+      </p>
+      <ul class="facts" style="margin-top:0.75rem;">
+        <li><span class="dot" style="background:#dc2626;" aria-hidden="true"></span><span><strong>Risiko Tinggi:</strong> Probabilitas dropout &ge; <strong>${fmt(thr, 3)}</strong> (${(thr * 100).toFixed(1)}%). Ditetapkan dari target recall latih 80%.</span></li>
+        <li><span class="dot" style="background:#d97706;" aria-hidden="true"></span><span><strong>Risiko Sedang:</strong> Probabilitas dropout &ge; <strong>${fmt(sedangMin, 3)}</strong> (${(sedangMin * 100).toFixed(1)}%, rasio 0,6 &times; threshold).</span></li>
+        <li><span class="dot" style="background:#16a34a;" aria-hidden="true"></span><span><strong>Risiko Rendah:</strong> Probabilitas dropout &lt; <strong>${fmt(sedangMin, 3)}</strong>.</span></li>
+      </ul>
+    `;
+    root.append(thresholdCard);
 
-    if (data.model_selection) {
-      const p = document.createElement('p');
-      p.className = 'muted';
-      p.textContent = data.model_selection;
-      root.append(p);
-    }
+    // 4. Asumsi Model & Placeholder Belum Divalidasi
+    const asumpSection = document.createElement('div');
+    asumpSection.style.marginTop = '2rem';
 
+    const asump = data.assumptions || {};
+    const notes = data.assumption_notes || {};
+
+    asumpSection.innerHTML = `
+      <h3 class="h-small">Asumsi Penyelarasan & Harmonisasi (Belum Divalidasi Empiris)</h3>
+      <div class="class-note" style="margin-top:0.75rem;">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 2.4 17a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></span>
+        <p>
+          <strong>Pemberitahuan Transparansi:</strong> Parameter konversi skala IPS ke grade Portugal memakai metode <em>distribution matching</em> dengan rata-rata <code>mu_id = ${asump.mu_id ?? 3.20}</code> dan standar deviasi <code>sigma_id = ${asump.sigma_id ?? 0.45}</code>. 
+          Kedua nilai ini merupakan <strong>PLACEHOLDER tanpa sumber data dan belum divalidasi pada mahasiswa Indonesia</strong>.
+        </p>
+      </div>
+
+      <div style="margin-top:1rem; padding:1rem; border:1px solid var(--border-subtle); border-radius:var(--radius-sm); background:var(--surface);">
+        <h4 style="margin:0 0 0.5rem; font-size:0.95rem;">Catatan Asumsi Spesifik:</h4>
+        <ul style="margin:0; padding-left:1.25rem; font-size:0.9rem; line-height:1.6; color:var(--text);">
+          <li><strong>Konversi IPS (${asump.ips_method || 'match'}):</strong> ${notes.mu_id_sigma_id || 'PLACEHOLDER tanpa sumber data; belum divalidasi empiris'}.</li>
+          <li><strong>Status Pembayaran UKT:</strong> ${notes.status_ukt || 'Opsi "Lunas tepat waktu" dan "Lunas tapi sempat terlambat" dipetakan identik ke (1,0). Asumsi belum divalidasi'}.</li>
+          <li><strong>Skala Rapor & Nilai Seleksi:</strong> Dikalikan faktor ${asump.rapor_scale ?? 2.0} untuk menyetarakan skala 0–100 Indonesia ke skala 0–200 seleksi Portugal.</li>
+        </ul>
+      </div>
+    `;
+    root.append(asumpSection);
+
+    // 5. Keterbatasan & Batasan Penggunaan
     if (data.limitations && data.limitations.length) {
-      const h = document.createElement('h2');
-      h.className = 'h-small';
-      h.textContent = 'Batasan';
-      const ul = document.createElement('ul');
-      ul.className = 'facts';
-      ul.classList.add('mt-3');
-      for (const text of data.limitations) {
-        const li = document.createElement('li');
-        const dot = document.createElement('span');
-        dot.className = 'dot';
-        dot.setAttribute('aria-hidden', 'true');
-        const span = document.createElement('span');
-        span.textContent = text;
-        li.append(dot, span);
-        ul.append(li);
-      }
-      root.append(h, ul);
-    }
-
-    if (data.golden_check) {
-      const note = document.createElement('p');
-      note.className = 'note';
-      note.classList.add('mt-5');
-      note.textContent = data.golden_check;
-      root.append(note);
+      const limitSection = document.createElement('div');
+      limitSection.style.marginTop = '2rem';
+      limitSection.innerHTML = `
+        <h3 class="h-small">Keterbatasan & Etika Penggunaan</h3>
+        <ul class="facts" style="margin-top:0.75rem;">
+          ${data.limitations.map((text) => `
+            <li><span class="dot" aria-hidden="true"></span><span>${text}</span></li>
+          `).join('')}
+        </ul>
+      `;
+      root.append(limitSection);
     }
   })
-  .catch(() => {
+  .catch((err) => {
     root.replaceChildren();
     const box = document.createElement('div');
     box.className = 'alert';
-    box.textContent = 'Informasi model tidak dapat dimuat. Coba muat ulang halaman.';
+    box.textContent = err.message || 'Informasi model tidak dapat dimuat.';
     root.append(box);
   });

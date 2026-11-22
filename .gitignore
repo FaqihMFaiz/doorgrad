@@ -2,6 +2,7 @@
 .env
 .venv/
 .venv-ml/
+python313/
 
 # Cache Python & tes
 __pycache__/
@@ -10,6 +11,8 @@ __pycache__/
 
 # Folder scratch lokal
 .scratch/
+**/.aistudio/
+*.tmp
 
 # Database lokal (opsional, tergantung apakah mau dibagikan)
 app.db

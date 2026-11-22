@@ -1,72 +1,87 @@
+"""Pengujian validasi formulir survei:
+1. Menolak jika lulus > diambil (pesan Bahasa Indonesia).
+2. Menolak jika IPS di luar 0 - 4.
+3. Menolak jika tahun masuk < tahun lahir.
+4. Menolak jika kategori tidak dikenal.
+5. Menolak jika kolom wajib kosong.
+"""
+import copy
+import json
 from pathlib import Path
-import pandas as pd
 import pytest
-from app.main import (USER_FIELD_TO_COLUMN, MACRO_FIELD_TO_COLUMN, FEATURES, BINARY_FIELDS,
-                      allowed, answer_warnings, validate_answers, NUMERIC_REF, CONFIG_ONLY_CODES)
+from app.inference import validate_survey, predict_student, SurveyValidationError
 
-GOLDEN = Path(__file__).parent / 'fixtures/golden.csv'
-
-
-@pytest.fixture(scope='module')
-def golden():
-    return pd.read_csv(GOLDEN)
+ROOT = Path(__file__).resolve().parent.parent
+GOLDEN_PATH = ROOT / "model" / "golden_cases.json"
 
 
-def as_answers(record):
-    return {field: record[column] for field, column in USER_FIELD_TO_COLUMN.items()}
+@pytest.fixture(scope="module")
+def valid_input():
+    with open(GOLDEN_PATH, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    return copy.deepcopy(data["baik"]["input"])
 
 
-def test_feature_contract():
-    assert set(USER_FIELD_TO_COLUMN.values()) | set(MACRO_FIELD_TO_COLUMN.values()) == set(FEATURES)
-    assert len(FEATURES) == 36
+def test_validation_success_on_valid_input(valid_input):
+    errors = validate_survey(valid_input)
+    assert errors == [], f"Input valid harus tidak menghasilkan error, didapat: {errors}"
 
 
-def test_nominal_codes_come_from_training_artifact():
-    for field, codes in allowed.items():
-        assert codes, f'{field} tidak punya kode'
-        assert all(isinstance(code, int) for code in codes)
+def test_reject_lulus_exceeds_diambil(valid_input):
+    inp = copy.deepcopy(valid_input)
+    inp["khs"]["1"]["diambil"] = 5
+    inp["khs"]["1"]["lulus"] = 6
+
+    errors = validate_survey(inp)
+    assert any("melebihi" in e["message"] for e in errors)
+    assert any(e["field"] == "khs.1.lulus" for e in errors)
+
+    with pytest.raises(SurveyValidationError):
+        predict_student(inp)
 
 
-def test_config_contains_every_training_code():
-    # Setiap kode yang dikenal model harus ada di config; kelebihan kode hanya dilaporkan.
-    assert all(not missing for missing in (set(allowed[f]) - set(__import__('json').loads(
-        (Path(__file__).parent.parent / 'config/allowed_values.json').read_text(encoding='utf8'))
-        [USER_FIELD_TO_COLUMN[f]]) for f in allowed))
+def test_reject_ips_out_of_range(valid_input):
+    inp_neg = copy.deepcopy(valid_input)
+    inp_neg["khs"]["2"]["ips"] = -0.5
+    errors_neg = validate_survey(inp_neg)
+    assert any(e["field"] == "khs.2.ips" for e in errors_neg)
+
+    inp_high = copy.deepcopy(valid_input)
+    inp_high["khs"]["2"]["ips"] = 4.2
+    errors_high = validate_survey(inp_high)
+    assert any(e["field"] == "khs.2.ips" for e in errors_high)
 
 
-def test_unknown_code_rejected(golden):
-    answers = as_answers(golden.iloc[0].to_dict())
-    answers['course'] = 123456
-    assert any(error['field'] == 'course' for error in validate_answers(answers))
+def test_reject_tahun_masuk_prior_to_lahir(valid_input):
+    inp = copy.deepcopy(valid_input)
+    inp["tahun_lahir"] = 2024
+    inp["tahun_masuk"] = 2020
+
+    errors = validate_survey(inp)
+    assert any("tahun" in e["message"].lower() for e in errors)
+    assert any(e["field"] == "tahun_masuk" for e in errors)
 
 
-def test_binary_outside_zero_one_rejected(golden):
-    answers = as_answers(golden.iloc[0].to_dict())
-    answers['gender'] = 2
-    assert any(error['field'] == 'gender' for error in validate_answers(answers))
+def test_reject_unknown_category(valid_input):
+    inp = copy.deepcopy(valid_input)
+    inp["jalur_masuk"] = "Jalur Siluman"
+
+    errors = validate_survey(inp)
+    assert any("tidak dikenal" in e["message"] for e in errors)
+    assert any(e["field"] == "jalur_masuk" for e in errors)
 
 
-def test_negative_numeric_rejected(golden):
-    answers = as_answers(golden.iloc[0].to_dict())
-    answers['admission_grade'] = -1
-    assert any(error['field'] == 'admission_grade' for error in validate_answers(answers))
+def test_reject_missing_required_field(valid_input):
+    inp = copy.deepcopy(valid_input)
+    del inp["status_ukt"]
+
+    errors = validate_survey(inp)
+    assert any("status_ukt" in e["field"] for e in errors)
+    assert any("belum diisi" in e["message"] for e in errors)
 
 
-def test_numeric_beyond_training_max_rejected(golden):
-    answers = as_answers(golden.iloc[0].to_dict())
-    answers['age_at_enrollment'] = int(NUMERIC_REF['Age at enrollment']['max']) + 1
-    assert any(error['field'] == 'age_at_enrollment' for error in validate_answers(answers))
-
-
-def test_golden_rows_are_valid(golden):
-    for record in golden.to_dict('records'):
-        assert validate_answers(as_answers(record)) == []
-
-
-def test_warnings_are_non_blocking(golden):
-    answers = as_answers(golden.iloc[0].to_dict())
-    answers['cu_1st_evaluations'] = 0
-    answers['cu_1st_enrolled'] = 6
-    warnings = answer_warnings(answers)
-    assert any(w['field'] == 'cu_1st_evaluations' for w in warnings)
-    assert validate_answers(answers) == []
+def test_reject_negative_numbers(valid_input):
+    inp = copy.deepcopy(valid_input)
+    inp["rapor_rata2"] = -10
+    errors = validate_survey(inp)
+    assert any(e["field"] == "rapor_rata2" for e in errors)

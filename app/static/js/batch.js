@@ -4,7 +4,6 @@ const button = document.querySelector('#upload');
 const fileInput = document.querySelector('#csv');
 
 const ICON_WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 2.4 17a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>';
-const CLASSES = ['Dropout', 'Enrolled', 'Graduate'];
 
 formEl.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -16,7 +15,7 @@ formEl.addEventListener('submit', async (event) => {
   }
   button.disabled = true;
   button.textContent = 'Memproses…';
-  out.replaceChildren(muted('Mengunggah dan menghitung prediksi…'));
+  out.replaceChildren(muted('Mengunggah dan menganalisis baris data mahasiswa…'));
   try {
     const body = new FormData();
     body.append('file', file);
@@ -52,9 +51,9 @@ function problem(text, alert) {
   return box;
 }
 
-function stat(label, value) {
+function stat(label, value, extraClass = '') {
   const wrap = document.createElement('div');
-  wrap.className = 'stat';
+  wrap.className = 'stat ' + extraClass;
   const dt = document.createElement('dt');
   dt.textContent = label;
   const dd = document.createElement('dd');
@@ -71,28 +70,31 @@ function render(data) {
 
   const summary = document.createElement('h2');
   summary.className = 'h-small';
-  summary.textContent = 'Ringkasan';
+  summary.textContent = 'Ringkasan Hasil Skrining Batch';
+
+  const byBand = (data.summary && data.summary.by_band) || { Tinggi: 0, Sedang: 0, Rendah: 0 };
+
   const stats = document.createElement('div');
   stats.className = 'summary';
   stats.append(
-    stat('Total baris', data.summary.total),
-    stat('Berhasil', data.summary.ok),
-    stat('Gagal', data.summary.failed),
-    stat('Dropout', data.summary.by_class.Dropout),
-    stat('Enrolled', data.summary.by_class.Enrolled),
-    stat('Graduate', data.summary.by_class.Graduate),
+    stat('Total Baris', data.summary.total),
+    stat('Valid Diproses', data.summary.ok),
+    stat('Gagal Validasi', data.summary.failed),
+    stat('Risiko Tinggi', byBand.Tinggi || 0),
+    stat('Risiko Sedang', byBand.Sedang || 0),
+    stat('Risiko Rendah', byBand.Rendah || 0),
   );
   out.append(summary, stats);
 
-  if (data.results.length) {
+  if (data.results && data.results.length) {
     const tableWrap = document.createElement('div');
     tableWrap.className = 'table-wrap';
     const table = document.createElement('table');
     const caption = document.createElement('caption');
-    caption.textContent = 'Hasil per baris (' + data.results.length + ' baris valid)';
+    caption.textContent = 'Tabel Prediksi Mahasiswa (' + data.results.length + ' baris valid)';
     const thead = document.createElement('thead');
     const headRow = document.createElement('tr');
-    for (const title of ['Baris', 'Prediksi', 'Dropout', 'Enrolled', 'Graduate']) {
+    for (const title of ['Baris', 'Band Risiko', 'Estimasi Probabilitas', 'Faktor Utama']) {
       const th = document.createElement('th');
       th.scope = 'col';
       th.textContent = title;
@@ -100,32 +102,48 @@ function render(data) {
     }
     thead.append(headRow);
     const tbody = document.createElement('tbody');
+
     for (const row of data.results) {
       const tr = document.createElement('tr');
-      const cells = [row.row, row.prediction, ...CLASSES.map((c) => (row.probabilities[c] * 100).toFixed(1) + '%')];
-      cells.forEach((value, index) => {
-        const td = document.createElement('td');
-        td.textContent = value;
-        if (index === 1) {
-          const badge = document.createElement('span');
-          badge.className = 'badge ' + String(value).toLowerCase();
-          badge.textContent = value;
-          td.textContent = '';
-          td.append(badge);
-        }
-        tr.append(td);
-      });
+
+      // Baris
+      const tdRow = document.createElement('td');
+      tdRow.textContent = row.row;
+
+      // Band
+      const tdBand = document.createElement('td');
+      const badge = document.createElement('span');
+      const bClass = String(row.band || '').toLowerCase();
+      badge.className = 'badge ' + (bClass === 'tinggi' ? 'badge-high' : (bClass === 'sedang' ? 'badge-med' : 'badge-low'));
+      badge.textContent = 'Risiko ' + row.band;
+      tdBand.append(badge);
+
+      // Probabilitas
+      const tdProb = document.createElement('td');
+      tdProb.textContent = '~' + row.persen_tampil;
+
+      // Faktor utama
+      const tdFactors = document.createElement('td');
+      if (row.faktor_utama && row.faktor_utama.length) {
+        tdFactors.textContent = row.faktor_utama.map((f) => `${f.label} (${f.arah})`).join('; ');
+      } else {
+        tdFactors.textContent = '-';
+      }
+
+      tr.append(tdRow, tdBand, tdProb, tdFactors);
       tbody.append(tr);
     }
+
     table.append(caption, thead, tbody);
     tableWrap.append(table);
     out.append(tableWrap);
   }
 
-  if (data.errors.length) {
+  if (data.errors && data.errors.length) {
     const title = document.createElement('h2');
     title.className = 'h-small';
-    title.textContent = 'Baris bermasalah';
+    title.style.marginTop = '1.75rem';
+    title.textContent = 'Baris Bermasalah';
     const list = document.createElement('ul');
     list.className = 'warn-list';
     for (const item of data.errors) {
@@ -133,27 +151,27 @@ function render(data) {
       const mark = document.createElement('span');
       mark.innerHTML = ICON_WARN;
       const body = document.createElement('span');
-      body.textContent = 'Baris ' + item.row + ' · ' + item.field + ' — ' + item.message;
+      body.textContent = 'Baris ' + item.row + ' — ' + item.message;
       li.append(mark, body);
       list.append(li);
     }
     out.append(title, list);
   }
 
-  if (data.results.length) {
+  if (data.results && data.results.length) {
     const row = document.createElement('div');
     row.className = 'button-row';
+    row.style.marginTop = '1.5rem';
     const link = document.createElement('a');
     link.className = 'button secondary';
-    link.textContent = 'Unduh hasil (CSV)';
+    link.textContent = 'Unduh Hasil Skrining (CSV)';
     link.href = URL.createObjectURL(new Blob([toCsv(data.results)], { type: 'text/csv' }));
-    link.download = 'hasil_prediksi.csv';
+    link.download = 'hasil_skrining_doorgrad.csv';
     row.append(link);
     out.append(row);
   }
 }
 
-/* Cegah CSV/formula injection: sel yang diawali = + - @ diberi awalan kutip tunggal. */
 function cell(value) {
   const text = String(value);
   const safe = /^[=+\-@\t\r]/.test(text) ? "'" + text : text;
@@ -161,9 +179,7 @@ function cell(value) {
 }
 
 function toCsv(rows) {
-  const header = ['row', 'prediction', ...CLASSES].join(',');
-  const body = rows.map((row) => [row.row, row.prediction, ...CLASSES.map((c) => row.probabilities[c])]
-    .map(cell)
-    .join(','));
+  const header = ['baris', 'band_risiko', 'berisiko', 'p_dropout', 'persen_tampil'].join(',');
+  const body = rows.map((r) => [r.row, r.band, r.berisiko, r.p_dropout, r.persen_tampil].map(cell).join(','));
   return [header, ...body].join('\n');
 }

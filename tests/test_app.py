@@ -1,102 +1,106 @@
+"""Pengujian fungsional modul aplikasi DoorGrad."""
+import json
 from pathlib import Path
-import io
+import pytest
+from app.main import health, form_schema, admin_risk_distribution, batch_template, model_info
+from app.inference import predict_student, ARTIFACT, THRESHOLD, RISK_BANDS
 
-import pandas as pd
-from fastapi.testclient import TestClient
-from app.main import app, LABELS, FIELD_ORDER, MODEL_VERSION, USER_FIELD_TO_COLUMN, macro_profiles
+ROOT = Path(__file__).resolve().parent.parent
+GOLDEN_PATH = ROOT / "model" / "golden_cases.json"
 
-client = TestClient(app)
-app.router.on_startup[0]()
-GOLDEN = Path(__file__).parent / 'fixtures/golden.csv'
 
-def golden_answers(record):
-    """Golden CSV memakai nama kolom model; ubah ke payload snake_case untuk API."""
-    answers = {}
-    for field, column in USER_FIELD_TO_COLUMN.items():
-        value = record[column]
-        answers[field] = float(value) if '(grade)' in column else int(value)
-    return answers
+@pytest.fixture(scope="module")
+def golden_cases():
+    with open(GOLDEN_PATH, "r", encoding="utf-8") as f:
+        return json.load(f)
 
-def profile_id_for(record):
-    """Id profil ekonomi yang persis sama dengan baris golden, atau None bila tidak ada."""
-    target = (float(record['Unemployment rate']), float(record['Inflation rate']), float(record['GDP']))
-    for profile in macro_profiles:
-        if (profile['unemployment_rate'], profile['inflation_rate'], profile['gdp']) == target:
-            return profile['id']
-    return None
 
-def sample():
-    """Baris contoh valid diambil dari fixture golden; probabilitasnya referensi notebook."""
-    return golden_answers(pd.read_csv(GOLDEN).iloc[0])
-def test_health(): assert client.get('/api/health').json()['model_loaded']
-def test_predict_matches_golden():
-    record = pd.read_csv(GOLDEN).iloc[0]
-    profile_id = profile_id_for(record)
-    assert profile_id is not None, 'kondisi makro baris golden harus ada di config/macro_profiles.json'
-    response = client.post('/api/predict', json={'answers': sample(), 'macro_profile_id': profile_id})
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body['model_version'] == MODEL_VERSION and body['prediction'] in LABELS
-    for label, column in (('Dropout','p_Dropout'), ('Enrolled','p_Enrolled'), ('Graduate','p_Graduate')):
-        assert abs(body['probabilities'][label] - record[column]) <= 5e-4, label
-def test_predict_labels_match_golden_argmax():
-    for record in pd.read_csv(GOLDEN).head(5).to_dict('records'):
-        profile_id = profile_id_for(record)
-        payload = {'answers': golden_answers(record), 'macro_profile_id': profile_id}
-        response = client.post('/api/predict', json=payload)
-        assert response.status_code == 200, response.text
-        assert response.json()['prediction'] == max(LABELS, key=lambda c: record[f'p_{c}'])
-def test_meta_macro_profiles_have_single_default():
-    profiles = client.get('/api/meta').json()['macro_profiles']
-    assert len(profiles) >= 2 and sum(p['is_default'] for p in profiles) == 1
-def test_batch_partial_success():
-    rows = [golden_answers(r) for r in pd.read_csv(GOLDEN).head(3).to_dict('records')]
-    rows.append({**rows[0], 'course': 424242})
-    buffer = io.StringIO()
-    pd.DataFrame(rows).reindex(columns=FIELD_ORDER).to_csv(buffer, index=False)
-    body = client.post('/api/predict/batch', files={'file': ('rows.csv', buffer.getvalue().encode(), 'text/csv')}).json()
-    assert (body['summary']['total'], body['summary']['ok'], body['summary']['failed']) == (4, 3, 1)
-    assert body['errors'][0]['row'] == 5
+def test_health_endpoint():
+    res = health()
+    assert res.status_code == 200
+    body = json.loads(res.body.decode("utf-8"))
+    assert body["status"] == "ok"
+    assert body["model_loaded"] is True
+    assert body["schema_version"] == "h1.0"
+    assert abs(body["threshold"] - THRESHOLD) < 1e-6
+    assert body["risk_bands"]["tinggi_min"] == RISK_BANDS["tinggi_min"]
 
-def test_pages_and_security():
-    r=client.get('/'); assert r.status_code==200 and 'DoorGrad' in r.text; assert r.headers['x-frame-options']=='DENY'
-def test_template(): assert len(client.get('/api/predict/batch/template').text.strip().split(','))==33
-def test_unknown_macro(): assert client.post('/api/predict',json={'answers':sample(),'macro_profile_id':999}).status_code==422
 
-def test_unknown_code_uses_uniform_envelope():
-    answers = sample(); answers['course'] = 424242
-    response = client.post('/api/predict', json={'answers': answers})
-    assert response.status_code == 422
-    body = response.json()
-    assert 'detail' not in body
-    assert body['error']['code'] == 'UNKNOWN_CATEGORY'
-    assert body['error']['details'][0]['field'] == 'course'
-    assert body['error']['request_id'] == response.headers['x-request-id']
+def test_form_schema_endpoint():
+    res = form_schema()
+    assert res["schema_version"] == "h1.0"
+    assert res["versi_survei"] == "v2_id"
+    assert "form_options" in res
+    assert "jalur_masuk" in res["form_options"]
+    assert "status_ukt" in res["form_options"]
+    assert "conditional_rules" in res
+    assert "transfer_credits" in res["conditional_rules"]
 
-def test_out_of_range_has_distinct_code():
-    answers = sample(); answers['admission_grade'] = -5
-    body = client.post('/api/predict', json={'answers': answers}).json()
-    assert body['error']['code'] == 'OUT_OF_RANGE'
 
-def test_missing_field_uses_uniform_envelope():
-    answers = sample(); answers.pop('age_at_enrollment')
-    response = client.post('/api/predict', json={'answers': answers})
-    assert response.status_code == 422
-    body = response.json()
-    assert body['error']['code'] == 'VALIDATION_ERROR'
-    assert body['error']['details'][0]['field'] == 'age_at_enrollment'
-    assert body['error']['request_id'] == response.headers['x-request-id']
+def test_model_info_endpoint():
+    info = model_info()
+    assert "metrics_test" in info
+    assert "assumptions" in info
+    assert "assumption_notes" in info
+    assert "limitations" in info
+    assert info["threshold"] == THRESHOLD
+    assert len(info["limitations"]) >= 3
 
-def test_request_id_is_echoed():
-    response = client.get('/api/health', headers={'X-Request-ID': 'abc12345'})
-    assert response.headers['x-request-id'] == 'abc12345'
 
-def test_every_nominal_option_has_a_real_label():
-    meta = client.get('/api/meta').json()
-    for section in meta['sections']:
-        for field in section['fields']:
-            if field['kind'] != 'nominal':
-                continue
-            pending = [o['code'] for o in field['options'] if o['label'].startswith('Kode ')]
-            assert not pending, f"{field['name']}: {len(pending)} opsi tanpa label"
+def test_admin_risk_distribution_endpoint():
+    dist = admin_risk_distribution()
+    assert dist["status"] == "ok"
+    assert "angkatan" in dist
 
+
+def test_batch_template_endpoint():
+    tmpl = batch_template()
+    assert tmpl.status_code == 200
+    header_line = tmpl.body.decode("utf-8").splitlines()[0]
+    cols = header_line.split(",")
+    assert len(cols) == 25
+    assert "jalur_masuk" in cols
+    assert "status_ukt" in cols
+    assert "s1_diambil" in cols
+    assert "s2_ips" in cols
+
+
+def test_home_serves_frontend():
+    from app.main import home
+    resp = home()
+    assert resp.status_code == 200
+    assert "html" in resp.media_type
+    assert Path(resp.path).exists()
+
+
+def test_e2e_golden_cases(golden_cases):
+    """Uji end-to-end form input -> inferensi -> keluaran format respons untuk 3 kasus golden."""
+    for name, case in golden_cases.items():
+        res = predict_student(case["input"])
+
+        # Cek probabilitas dan toleransi
+        assert abs(res["p_dropout"] - case["p_dropout"]) < 1e-3
+        assert res["band"] == case["band"]
+        assert res["berisiko"] == case["berisiko"]
+
+        # Cek format persentase tidak menampilkan absolut 0% atau 100%
+        assert "%" in res["persen_tampil"]
+        assert res["persen_tampil"] != "0%"
+        assert res["persen_tampil"] != "100%"
+
+        # Cek faktor utama
+        assert len(res["faktor_utama"]) >= 3
+        for factor in res["faktor_utama"]:
+            assert "label" in factor
+            assert "arah" in factor
+            assert "kontribusi" in factor
+
+
+def test_pdf_report_generation(golden_cases):
+    from app.pdf_report import generate_pdf_report
+    case = golden_cases["baik"]
+    res = predict_student(case["input"])
+    pdf_bytes = generate_pdf_report(case["input"], res)
+    assert isinstance(pdf_bytes, bytes)
+    assert len(pdf_bytes) > 1000
+    assert pdf_bytes.startswith(b"%PDF")

@@ -1,0 +1,6 @@
+{
+  "name": "Grown, not built.",
+  "description": "Rooted in nature. Built for what's next.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,290 @@
+{
+  "schema_version": "h1.0",
+  "features": [
+    "entry_route",
+    "prev_qual_level",
+    "father_occ_group",
+    "mother_occ_group",
+    "age_at_enrollment",
+    "application_order",
+    "father_edu_level",
+    "mother_edu_level",
+    "prev_qual_grade",
+    "admission_grade",
+    "cu1_credited",
+    "cu1_enrolled",
+    "cu1_approved",
+    "cu1_grade",
+    "cu1_no_eval",
+    "cu2_credited",
+    "cu2_enrolled",
+    "cu2_approved",
+    "cu2_grade",
+    "cu2_no_eval",
+    "daytime",
+    "displaced",
+    "debtor",
+    "tuition_ok",
+    "scholarship"
+  ],
+  "h_columns": {
+    "nominal": [
+      "entry_route",
+      "prev_qual_level",
+      "course_group",
+      "father_occ_group",
+      "mother_occ_group",
+      "marital"
+    ],
+    "numeric": [
+      "age_at_enrollment",
+      "application_order",
+      "father_edu_level",
+      "mother_edu_level",
+      "prev_qual_grade",
+      "admission_grade",
+      "cu1_credited",
+      "cu1_enrolled",
+      "cu1_approved",
+      "cu1_grade",
+      "cu1_no_eval",
+      "cu2_credited",
+      "cu2_enrolled",
+      "cu2_approved",
+      "cu2_grade",
+      "cu2_no_eval"
+    ],
+    "binary": [
+      "daytime",
+      "displaced",
+      "special_needs",
+      "debtor",
+      "tuition_ok",
+      "gender_male",
+      "scholarship"
+    ]
+  },
+  "dropped_uci_columns": [
+    "Nacionality",
+    "International",
+    "Curricular units 1st sem (evaluations)",
+    "Curricular units 2nd sem (evaluations)",
+    "Unemployment rate",
+    "Inflation rate",
+    "GDP"
+  ],
+  "threshold": 0.33614911080711357,
+  "assumptions": {
+    "ips_method": "match",
+    "mu_id": 3.2,
+    "sigma_id": 0.45,
+    "mu_pt": 12.731605860678872,
+    "sigma_pt": 1.3630638338172385,
+    "rapor_scale": 2.0,
+    "seleksi_scale": 2.0
+  },
+  "parent_edu_levels": [
+    "tidak_tamat_sd",
+    "sd",
+    "smp",
+    "sma",
+    "diploma",
+    "s1",
+    "s2_s3"
+  ],
+  "risk_bands": {
+    "tinggi_min": 0.33614911080711357,
+    "sedang_ratio": 0.6,
+    "sedang_min": 0.20168946648426814
+  },
+  "uci_to_h": {
+    "entry_route": {
+      "1": "reguler",
+      "17": "reguler",
+      "18": "reguler",
+      "15": "reguler",
+      "2": "jalur_khusus",
+      "5": "jalur_khusus",
+      "10": "jalur_khusus",
+      "16": "jalur_khusus",
+      "42": "pindahan_ganti_prodi",
+      "43": "pindahan_ganti_prodi",
+      "51": "pindahan_ganti_prodi",
+      "57": "pindahan_ganti_prodi",
+      "26": "pindahan_ganti_prodi",
+      "27": "pindahan_ganti_prodi",
+      "7": "alih_jenjang",
+      "44": "alih_jenjang",
+      "53": "alih_jenjang",
+      "39": "dewasa"
+    },
+    "prev_qual_level": {
+      "1": "secondary",
+      "9": "below_secondary",
+      "10": "below_secondary",
+      "12": "below_secondary",
+      "14": "below_secondary",
+      "15": "below_secondary",
+      "19": "below_secondary",
+      "38": "below_secondary",
+      "2": "post_secondary",
+      "3": "post_secondary",
+      "4": "post_secondary",
+      "5": "post_secondary",
+      "6": "post_secondary",
+      "39": "post_secondary",
+      "40": "post_secondary",
+      "42": "post_secondary",
+      "43": "post_secondary"
+    },
+    "marital": {
+      "1": "single",
+      "2": "married",
+      "5": "married",
+      "3": "widower",
+      "4": "divorced",
+      "6": "divorced"
+    },
+    "parent_edu_level": {
+      "35": 0,
+      "36": 0,
+      "37": 1,
+      "38": 2,
+      "19": 2,
+      "26": 2,
+      "30": 2,
+      "29": 2,
+      "11": 2,
+      "1": 3,
+      "9": 3,
+      "10": 3,
+      "12": 3,
+      "13": 3,
+      "14": 3,
+      "18": 3,
+      "20": 3,
+      "22": 3,
+      "25": 3,
+      "27": 3,
+      "31": 3,
+      "33": 3,
+      "39": 4,
+      "41": 4,
+      "42": 4,
+      "6": 4,
+      "2": 5,
+      "3": 5,
+      "40": 5,
+      "4": 6,
+      "5": 6,
+      "43": 6,
+      "44": 6
+    },
+    "course_group": {
+      "33": "teknik_komputer",
+      "9119": "teknik_komputer",
+      "171": "komunikasi_desain",
+      "9070": "komunikasi_desain",
+      "9773": "komunikasi_desain",
+      "9003": "agro_vet",
+      "9085": "agro_vet",
+      "9130": "agro_vet",
+      "9147": "bisnis_wisata",
+      "9991": "bisnis_wisata",
+      "9254": "bisnis_wisata",
+      "9670": "bisnis_wisata",
+      "9500": "kesehatan",
+      "9556": "kesehatan",
+      "9853": "pendidikan_sosial",
+      "9238": "pendidikan_sosial",
+      "8014": "pendidikan_sosial"
+    },
+    "occupation_major": {
+      "1": "manajer",
+      "2": "profesional",
+      "3": "teknisi",
+      "4": "administrasi",
+      "5": "jasa_penjualan",
+      "6": "pertanian",
+      "7": "pengrajin_industri",
+      "8": "operator_mesin",
+      "9": "pekerja_kasar"
+    }
+  },
+  "form_options": {
+    "jenis_kelamin": {
+      "Laki-laki": 1,
+      "Perempuan": 0
+    },
+    "status_nikah": {
+      "Belum menikah": "single",
+      "Menikah": "married",
+      "Cerai hidup": "divorced",
+      "Cerai mati": "widower"
+    },
+    "jalur_masuk": {
+      "SNBP": "reguler",
+      "SNBT": "reguler",
+      "Mandiri": "reguler",
+      "Afirmasi / jalur khusus": "jalur_khusus",
+      "Pindahan / ganti prodi": "pindahan_ganti_prodi",
+      "Alih jenjang / lulusan diploma": "alih_jenjang",
+      "Jalur dewasa / RPL": "dewasa"
+    },
+    "pendidikan_sebelumnya": {
+      "SMA / SMK / MA / Paket C": "secondary",
+      "Belum tamat SMA": "below_secondary",
+      "Diploma / pernah kuliah": "post_secondary"
+    },
+    "kelas": {
+      "Reguler (pagi/siang)": 1,
+      "Karyawan (sore/malam)": 0
+    },
+    "rumpun_prodi": {
+      "Teknik / Informatika": "teknik_komputer",
+      "Komunikasi / Desain / Media": "komunikasi_desain",
+      "Pertanian / Peternakan / Kedokteran hewan": "agro_vet",
+      "Bisnis / Manajemen / Pariwisata": "bisnis_wisata",
+      "Kesehatan": "kesehatan",
+      "Pendidikan / Pekerjaan sosial": "pendidikan_sosial",
+      "Lainnya / tidak ada padanan": "lainnya"
+    },
+    "pendidikan_ortu": {
+      "Tidak diketahui": null,
+      "Tidak sekolah / tidak tamat SD": "tidak_tamat_sd",
+      "SD": "sd",
+      "SMP": "smp",
+      "SMA / SMK / MA / Paket C": "sma",
+      "Diploma (D1-D3)": "diploma",
+      "Sarjana (S1 / D4)": "s1",
+      "S2 / S3": "s2_s3"
+    },
+    "pekerjaan_ortu": {
+      "Tidak bekerja / ibu rumah tangga / pensiun / sudah meninggal / tidak diketahui": "lain_tidak_diketahui",
+      "Pimpinan / manajer / pejabat": "manajer",
+      "Profesional (dokter, guru/dosen, insinyur, akuntan, dll.)": "profesional",
+      "Teknisi / asisten profesional": "teknisi",
+      "Staf administrasi / tata usaha": "administrasi",
+      "Pedagang / pelayanan jasa / keamanan": "jasa_penjualan",
+      "Petani / peternak / nelayan / pekebun": "pertanian",
+      "Pengrajin / tukang / pekerja industri terampil": "pengrajin_industri",
+      "Operator mesin / sopir / perakit": "operator_mesin",
+      "Buruh lepas / pekerja kasar": "pekerja_kasar",
+      "TNI / Polri": "militer"
+    },
+    "status_ukt": {
+      "Lunas tepat waktu": [
+        1,
+        0
+      ],
+      "Lunas tapi sempat terlambat": [
+        1,
+        0
+      ],
+      "Masih menunggak": [
+        0,
+        1
+      ]
+    }
+  }
+}

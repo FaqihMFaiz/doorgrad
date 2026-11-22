@@ -1,259 +1,676 @@
 from __future__ import annotations
-from pathlib import Path
-import json, joblib, warnings
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
-from starlette.exceptions import HTTPException as StarletteHTTPException
-from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, create_model
-import pandas as pd
-from sqlalchemy import create_engine, text
-from sqlalchemy.exc import SQLAlchemyError
+
+import io
+import json
+import logging
 import os
 import uuid
-import numpy as np
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+from fastapi import FastAPI, HTTPException, Request, UploadFile, File
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.inference import (
+    ARTIFACT,
+    ASSUMPTIONS,
+    ASSUMPTION_NOTES,
+    FORM_OPTIONS,
+    METRICS_TEST,
+    RISK_BANDS,
+    THRESHOLD,
+    TRANSFER_ROUTES,
+    SurveyValidationError,
+    predict_student,
+    validate_survey,
+)
+
+logger = logging.getLogger("doorgrad")
 
 ROOT = Path(__file__).resolve().parent.parent
-ARTIFACT = ROOT / 'model/model_status_akademik.joblib'
-with warnings.catch_warnings():
-    warnings.simplefilter('ignore')
-    bundle = joblib.load(ARTIFACT)
-FEATURES = list(bundle['features'])
-LABELS = list(bundle['classes'])
+MODEL_VERSION = os.getenv("MODEL_VERSION_TAG", ARTIFACT.get("model_name", "LogisticRegression-id"))
+SURVEY_VERSION = "v2_id"
+STORE_PREDICTIONS = os.getenv("STORE_PREDICTIONS", "true").lower() == "true"
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{ROOT / 'app.db'}")
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 
-USER_FIELD_TO_COLUMN = {
-    'marital_status':'Marital Status','application_mode':'Application mode','application_order':'Application order','course':'Course','daytime_evening_attendance':'Daytime/evening attendance','previous_qualification':'Previous qualification','previous_qualification_grade':'Previous qualification (grade)','nacionality':'Nacionality','mothers_qualification':"Mother's qualification",'fathers_qualification':"Father's qualification",'mothers_occupation':"Mother's occupation",'fathers_occupation':"Father's occupation",'admission_grade':'Admission grade','displaced':'Displaced','educational_special_needs':'Educational special needs','debtor':'Debtor','tuition_fees_up_to_date':'Tuition fees up to date','gender':'Gender','scholarship_holder':'Scholarship holder','age_at_enrollment':'Age at enrollment','international':'International'
-}
-for n, s in [('1st','1st'),('2nd','2nd')]:
-    for k,v in [('credited','credited'),('enrolled','enrolled'),('evaluations','evaluations'),('approved','approved'),('grade','grade'),('without_evaluations','without evaluations')]:
-        USER_FIELD_TO_COLUMN[f'cu_{n}_{k}'] = f'Curricular units {s} sem ({v})'
-MACRO_FIELD_TO_COLUMN={'unemployment_rate':'Unemployment rate','inflation_rate':'Inflation rate','gdp':'GDP'}
-if set(USER_FIELD_TO_COLUMN.values()) | set(MACRO_FIELD_TO_COLUMN.values()) != set(FEATURES):
-    raise RuntimeError(f'Feature mismatch missing={set(FEATURES)-(set(USER_FIELD_TO_COLUMN.values())|set(MACRO_FIELD_TO_COLUMN.values()))}')
-if list(bundle['pipeline'].classes_) != [0,1,2] or len(LABELS)!=3: raise RuntimeError('Invalid model class contract')
+BATCH_COLUMNS = [
+    "jalur_masuk",
+    "pendidikan_sebelumnya",
+    "kelas",
+    "tahun_lahir",
+    "tahun_masuk",
+    "pilihan_prodi",
+    "rapor_rata2",
+    "seleksi_persen",
+    "pendidikan_ayah",
+    "pendidikan_ibu",
+    "pekerjaan_ayah",
+    "pekerjaan_ibu",
+    "domisili_luar_kota",
+    "status_ukt",
+    "beasiswa",
+    "s1_diambil",
+    "s1_lulus",
+    "s1_ips",
+    "s1_tanpa_nilai",
+    "s1_diakui",
+    "s2_diambil",
+    "s2_lulus",
+    "s2_ips",
+    "s2_tanpa_nilai",
+    "s2_diakui",
+]
 
-# Public UCI data dictionary codes; completeness against the loaded artifact/data is retained in allowed_values.
-NOMINAL_LABELS={
-'marital_status':{1:'Lajang',2:'Menikah',3:'Janda/duda',4:'Bercerai',5:'Fakta terpisah',6:'Menikah (kembali) / kategori lain'},
-'application_mode':{1:'Fase 1 — kontingen umum',2:'Ordinansi No. 612/93',5:'Fase 1 — kontingen khusus',7:'Fase 2 — kontingen umum',10:'Ordinansi No. 854-B/99',15:'Mahasiswa internasional (sarjana)',16:'Ordinansi No. 533-A/99',17:'Ordinansi No. 533-A/99 (lainnya)',18:'Ordinansi No. 659-A/99',26:'Ordinansi No. 612/93 (lainnya)',27:'Ordinansi No. 999/99',39:'Ordinansi No. 127/2006',42:'Ordinansi No. 126/2006',43:'Ordinansi No. 134-B/2006',44:'Ordinansi No. 123/2007',51:'Ordinansi No. 1301/2002',53:'Ordinansi No. 1044/2003',57:'Ordinansi No. 102/2006'},
-'course':{33:'Teknologi Produksi Biofuel',171:'Desain Produk',8014:'Manajemen',9003:'Keperawatan Hewan',9070:'Teknik Informatika',9085:'Administrasi dan Pemasaran',9119:'Jurnalisme dan Komunikasi',9130:'Pendidikan Dasar',9147:'Manajemen (pascasarjana)',9500:'Layanan Sosial',9556:'Layanan Sosial (pascasarjana)',9670:'Agronomi',9083:'Keperawatan',9254:'Pariwisata',9991:'Manajemen Periklanan dan Pemasaran'},
-'previous_qualification':{1:'Pendidikan menengah',2:'Pendidikan tinggi — sarjana',3:'Pendidikan tinggi — gelar pertama',4:'Pendidikan tinggi — magister',5:'Pendidikan tinggi — doktor',6:'Frekuensi pendidikan tinggi',9:'Pendidikan dasar (kelas 12)',10:'Pendidikan dasar (kelas 11)',12:'Pendidikan dasar (kelas 10)',14:'Pendidikan dasar (kelas 9)',15:'Pendidikan dasar (kelas 8)',19:'Pendidikan dasar (kelas 6)',38:'Pendidikan tinggi — gelar sarjana (1 siklus)',39:'Pendidikan tinggi — gelar sarjana (2 siklus)',40:'Pendidikan tinggi — magister (2 siklus)',42:'Pendidikan profesional teknologi',43:'Pendidikan tinggi — magister (1 siklus)'},
-'nacionality':{1:'Portugis',2:'Jerman',6:'Spanyol',11:'Italia',13:'Belanda',14:'Inggris',17:'Lithuania',21:'Angola',22:'Tanjung Verde',24:'Guinea',25:'Mozambik',26:'Sao Tome dan Principe',32:'Turki',41:'Brasil',62:'Rumania',100:'Moldova',101:'Meksiko',103:'Ukraina',105:'Rusia',108:'Kuba',109:'Kolombia'},
-'mothers_qualification':{},'fathers_qualification':{},'mothers_occupation':{},'fathers_occupation':{}
-}
-BINARY_LABELS={'gender':{0:'Perempuan',1:'Laki-laki'},'daytime_evening_attendance':{1:'Pagi/siang',0:'Malam'}}
-FIELD_ORDER=['marital_status','gender','age_at_enrollment','nacionality','international','displaced','educational_special_needs','application_mode','application_order','course','daytime_evening_attendance','previous_qualification','previous_qualification_grade','admission_grade','mothers_qualification','fathers_qualification','mothers_occupation','fathers_occupation','debtor','tuition_fees_up_to_date','scholarship_holder']+[f'cu_{s}_{k}' for s in ('1st','2nd') for k in ('credited','enrolled','evaluations','approved','grade','without_evaluations')]
-LABELS_ID={'marital_status':'Status pernikahan','gender':'Jenis kelamin','age_at_enrollment':'Usia saat mendaftar','nacionality':'Kebangsaan','international':'Mahasiswa internasional','displaced':'Berdomisili di luar wilayah kampus','educational_special_needs':'Kebutuhan pendidikan khusus','application_mode':'Jalur pendaftaran','application_order':'Urutan pilihan program','course':'Program studi','daytime_evening_attendance':'Jadwal kuliah','previous_qualification':'Pendidikan sebelumnya','previous_qualification_grade':'Nilai pendidikan sebelumnya','admission_grade':'Nilai masuk','mothers_qualification':'Pendidikan ibu','fathers_qualification':'Pendidikan ayah','mothers_occupation':'Pekerjaan ibu','fathers_occupation':'Pekerjaan ayah','debtor':'Memiliki tunggakan','tuition_fees_up_to_date':'Biaya kuliah sudah lunas','scholarship_holder':'Penerima beasiswa'}
-for sem in ('1st','2nd'):
-    for key, lbl in [('credited','SKS diakui'),('enrolled','Mata kuliah diambil'),('evaluations','Mata kuliah dievaluasi'),('approved','Mata kuliah lulus'),('grade','Nilai rata-rata'),('without_evaluations','Tanpa evaluasi')]: LABELS_ID[f'cu_{sem}_{key}']=f'Semester {1 if sem=="1st" else 2}: {lbl}'
-GROUPS=[('A','Data diri dan status',FIELD_ORDER[:7]),('B','Jalur masuk dan pendidikan sebelumnya',FIELD_ORDER[7:14]),('C','Latar belakang orang tua',FIELD_ORDER[14:18]),('D','Keuangan',FIELD_ORDER[18:21]),('E','Akademik semester 1 dan 2',FIELD_ORDER[21:])]
 
-# Code options are generated from the exact artifact pipeline categories, rather than guessed.
-encoder=bundle['pipeline'].named_steps['pre'].named_transformers_['nom']
-catcols=list(bundle['nominal'])
-allowed={}
-for field in FIELD_ORDER:
-    col=USER_FIELD_TO_COLUMN.get(field)
-    if col in catcols:
-        cats=encoder.categories_[catcols.index(col)]
-        allowed[field]=[int(x) for x in cats]
-
-# Data referensi (config) berasal dari dataset latih penuh; model hanya mengenal kategori yang
-# dilihat saat training. Kategori training adalah sumber kebenaran untuk validasi; config dipakai
-# untuk memastikan tidak ada kode training yang hilang.
-ALLOWED_REF=json.loads((ROOT/'config/allowed_values.json').read_text(encoding='utf8'))
-NUMERIC_REF=json.loads((ROOT/'config/numeric_ranges.json').read_text(encoding='utf8'))
-CODE_LABELS=json.loads((ROOT/'config/code_labels.json').read_text(encoding='utf8'))['fields']
-missing_codes={col:sorted(set(allowed_field)-set(int(x) for x in ALLOWED_REF.get(col,[])))
-               for col,allowed_field in ((USER_FIELD_TO_COLUMN[f],v) for f,v in allowed.items())
-               if not set(allowed_field)<=set(ALLOWED_REF.get(col,[]))}
-if missing_codes: raise RuntimeError(f'Kode training hilang dari config: {missing_codes}')
-CONFIG_ONLY_CODES={col:sorted(set(int(x) for x in ALLOWED_REF.get(col,[]))-set(allowed_field))
-                   for col,allowed_field in ((USER_FIELD_TO_COLUMN[f],v) for f,v in allowed.items())
-                   if set(int(x) for x in ALLOWED_REF.get(col,[]))-set(allowed_field)}
-
-BINARY_FIELDS=('gender','daytime_evening_attendance','international','displaced','educational_special_needs','debtor','tuition_fees_up_to_date','scholarship_holder')
-sections=[]
-for code,title,names in GROUPS:
-    fields=[]
-    for name in names:
-        kind='nominal' if name in allowed else ('binary' if name in BINARY_FIELDS else 'numeric')
-        ranges=NUMERIC_REF.get(USER_FIELD_TO_COLUMN[name]) if kind=='numeric' else None
-        opts=[]
-        if name in allowed:
-            labels=CODE_LABELS.get(USER_FIELD_TO_COLUMN[name],{})
-            opts=[{'code':v,'label':labels.get(str(v),{}).get('id',f'Kode {v}')} for v in allowed[name]]
-        elif kind=='binary':
-            labels=BINARY_LABELS.get(name,{0:'Tidak',1:'Ya'})
-            opts=[{'code':v,'label':labels.get(v,'Ya' if v else 'Tidak')} for v in (0,1)]
-        field={'name':name,'label':LABELS_ID.get(name,name),'help':None,'kind':kind,'input':'select' if kind!='numeric' else 'number','required':True,'options':opts}
-        if kind=='numeric':
-            field['step']=1 if name in ('age_at_enrollment','application_order') or name.endswith(('credited','enrolled','evaluations','approved','without_evaluations')) else 0.01
-            field['min']=0
-            if ranges: field.update({'soft_min':ranges['p1'],'soft_max':ranges['p99'],'hard_max':ranges['max']})
-        fields.append(field)
-    sections.append({'code':code,'title':title,'fields':fields})
-
-# Empirical macro values are not in the artifact; use neutral, disclosed illustrative choices unless reference CSV supplied.
-macro_path=ROOT/'config/macro_profiles.json'
-if macro_path.exists(): macro_profiles=json.loads(macro_path.read_text(encoding='utf8'))
-else: macro_profiles=[{'id':1,'label':'Profil netral (ekonomi mendekati nol)','unemployment_rate':0.0,'inflation_rate':0.0,'gdp':0.0,'n_train_rows':0,'is_default':True}]
-DATABASE_URL=os.getenv('DATABASE_URL','sqlite:///./app.db')
-engine=create_engine(DATABASE_URL,pool_pre_ping=True)
-STORE_PREDICTIONS=os.getenv('STORE_PREDICTIONS','true').lower()=='true'
-MODEL_VERSION=os.getenv('MODEL_VERSION_TAG',f"{bundle['model_name'].lower()}-v1")
-def init_db():
+def init_db() -> None:
+    """Inisialisasi tabel database dan pastikan skema termigrasi."""
     with engine.begin() as conn:
-        conn.execute(text('''CREATE TABLE IF NOT EXISTS prediction (id TEXT PRIMARY KEY, model_version TEXT NOT NULL, macro_profile_id INTEGER NOT NULL, predicted_label TEXT NOT NULL, p_dropout REAL NOT NULL, p_enrolled REAL NOT NULL, p_graduate REAL NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)'''))
-        conn.execute(text('''CREATE TABLE IF NOT EXISTS macro_profile (id INTEGER PRIMARY KEY, label TEXT NOT NULL, unemployment_rate REAL NOT NULL, inflation_rate REAL NOT NULL, gdp REAL NOT NULL, n_train_rows INTEGER NOT NULL, is_default BOOLEAN NOT NULL)'''))
-        count=conn.execute(text('SELECT COUNT(*) FROM macro_profile')).scalar_one()
-        if not count:
-            for profile in macro_profiles:
-                conn.execute(text('INSERT INTO macro_profile(id,label,unemployment_rate,inflation_rate,gdp,n_train_rows,is_default) VALUES (:id,:label,:unemployment_rate,:inflation_rate,:gdp,:n_train_rows,:is_default)'),profile)
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS survey_response (
+                id TEXT PRIMARY KEY,
+                versi_survei TEXT NOT NULL,
+                tahun_masuk INTEGER,
+                jalur_masuk TEXT,
+                status_ukt TEXT,
+                beasiswa INTEGER,
+                payload_json TEXT,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """))
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS prediction (
+                id TEXT PRIMARY KEY,
+                survey_id TEXT,
+                model_version TEXT NOT NULL,
+                versi_survei TEXT NOT NULL DEFAULT 'v1_uci',
+                tahun_masuk INTEGER,
+                predicted_label TEXT,
+                p_dropout REAL NOT NULL,
+                p_enrolled REAL,
+                p_graduate REAL,
+                band TEXT,
+                berisiko INTEGER,
+                faktor_utama TEXT,
+                macro_profile_id INTEGER,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """))
 
-classes_model={'properties':{name:((float if 'grade' in name or name in ('previous_qualification_grade','admission_grade') else int),...) for name in FIELD_ORDER},'__config__':ConfigDict(extra='forbid')}
-StudentAnswers=create_model('StudentAnswers',**classes_model['properties'],__config__=classes_model['__config__'])
-class PredictRequest(BaseModel):
-    model_config=ConfigDict(extra='forbid')
-    answers:StudentAnswers
-    macro_profile_id:int|None=None
 
-app=FastAPI(title='Prediksi Status Akademik',version='0.1.0',docs_url='/docs',redoc_url=None)
-@app.on_event('startup')
-def startup():
-    if STORE_PREDICTIONS: init_db()
-app.mount('/static',StaticFiles(directory=ROOT/'app/static'),name='static')
-@app.middleware('http')
-async def security_headers(request:Request, call_next):
-    request_id=request.headers.get('X-Request-ID') or uuid.uuid4().hex[:8]
-    request.state.request_id=request_id
-    response=await call_next(request); response.headers['X-Request-ID']=request_id; response.headers['X-Content-Type-Options']='nosniff'; response.headers['Referrer-Policy']='no-referrer'; response.headers['X-Frame-Options']='DENY'; response.headers['Content-Security-Policy']="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'"; return response
+class KhsSemesterInput(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    diambil: int
+    lulus: int
+    ips: float
+    tanpa_nilai: int = 0
+    diakui: int = 0
 
-def error_body(request, code, message, details=None):
-    return {'error':{'code':code,'message':message,'details':details or [],'request_id':getattr(request.state,'request_id','')}}
+
+class StudentSurveyAnswers(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    jalur_masuk: str
+    pendidikan_sebelumnya: str
+    kelas: str
+    tahun_lahir: int
+    tahun_masuk: int
+    pilihan_prodi: int
+    rapor_rata2: float
+    seleksi_persen: float
+    pendidikan_ayah: str
+    pendidikan_ibu: str
+    pekerjaan_ayah: str
+    pekerjaan_ibu: str
+    domisili_luar_kota: bool
+    status_ukt: str
+    beasiswa: bool
+    khs: dict[str, Any]
+
+    # Atribut tambahan/lama opsional yang disimpan untuk analisis tetapi tidak dikirim ke model:
+    jenis_kelamin: str | None = None
+    status_nikah: str | None = None
+    kebutuhan_khusus: bool | None = None
+    rumpun_prodi: str | None = None
+
+
+class PredictRequestBody(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    answers: StudentSurveyAnswers | dict[str, Any] | None = None
+
+
+from contextlib import asynccontextmanager
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if STORE_PREDICTIONS:
+        init_db()
+    yield
+
+
+app = FastAPI(
+    title="DoorGrad — Prediksi Risiko Dropout Mahasiswa",
+    version="2.0.0",
+    docs_url="/docs",
+    redoc_url=None,
+    lifespan=lifespan,
+)
+
+
+FRONTEND_DIST = ROOT / "frontend/dist"
+if (FRONTEND_DIST / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="frontend-assets")
+
+app.mount("/static", StaticFiles(directory=ROOT / "app/static"), name="static")
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:8]
+    request.state.request_id = request_id
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; "
+        "font-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+        "script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'self'; form-action 'self'"
+    )
+    return response
+
+
+def error_body(request: Request, code: str, message: str, details: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    return {
+        "error": {
+            "code": code,
+            "message": message,
+            "details": details or [],
+            "request_id": getattr(request.state, "request_id", ""),
+        }
+    }
+
 
 @app.exception_handler(RequestValidationError)
-async def on_validation_error(request, exc):
-    details=[]
+async def on_validation_error(request: Request, exc: RequestValidationError):
+    details = []
     for item in exc.errors():
-        location=[str(part) for part in item['loc'] if part not in ('body','query','path')]
-        field='.'.join(location).replace('answers.','')
-        details.append({'field':field or 'body','message':item['msg']})
-    return JSONResponse(error_body(request,'VALIDATION_ERROR','Beberapa isian tidak valid.',details),status_code=422)
+        loc = [str(part) for part in item["loc"] if part not in ("body", "query", "path")]
+        field = ".".join(loc).replace("answers.", "")
+        details.append({"field": field or "body", "message": item["msg"]})
+    return JSONResponse(
+        error_body(request, "VALIDATION_ERROR", "Beberapa isian tidak valid.", details),
+        status_code=422,
+    )
+
 
 @app.exception_handler(StarletteHTTPException)
-async def on_http_error(request, exc):
-    if isinstance(exc.detail,dict) and 'error' in exc.detail:
-        exc.detail['error'].setdefault('request_id',getattr(request.state,'request_id',''))
-        return JSONResponse(exc.detail,status_code=exc.status_code,headers=getattr(exc,'headers',None))
-    code='INTERNAL_ERROR' if exc.status_code>=500 else 'VALIDATION_ERROR'
-    return JSONResponse(error_body(request,code,str(exc.detail)),status_code=exc.status_code,headers=getattr(exc,'headers',None))
+async def on_http_error(request: Request, exc: StarletteHTTPException):
+    if isinstance(exc.detail, dict) and "error" in exc.detail:
+        exc.detail["error"].setdefault("request_id", getattr(request.state, "request_id", ""))
+        return JSONResponse(exc.detail, status_code=exc.status_code, headers=getattr(exc, "headers", None))
+    code = "INTERNAL_ERROR" if exc.status_code >= 500 else "VALIDATION_ERROR"
+    return JSONResponse(
+        error_body(request, code, str(exc.detail)),
+        status_code=exc.status_code,
+        headers=getattr(exc, "headers", None),
+    )
+
 
 @app.exception_handler(Exception)
-async def on_unexpected(request, exc):
-    return JSONResponse(error_body(request,'INTERNAL_ERROR','Terjadi kesalahan tak terduga. Sertakan request_id saat melapor.'),status_code=500)
+async def on_unexpected(request: Request, exc: Exception):
+    logger.exception("Unexpected server error: %s", exc)
+    return JSONResponse(
+        error_body(request, "INTERNAL_ERROR", "Terjadi kesalahan tak terduga. Sertakan request_id saat melapor."),
+        status_code=500,
+    )
 
-@app.get('/')
-def home(): return FileResponse(ROOT/'app/static/index.html')
-@app.get('/predict')
-def predict_page(): return FileResponse(ROOT/'app/static/predict.html')
-@app.get('/batch')
-def batch_page(): return FileResponse(ROOT/'app/static/batch.html')
-@app.get('/about')
-def about_page(): return FileResponse(ROOT/'app/static/about.html')
-@app.get('/api/health')
+
+# ── Rute Halaman Statis ───────────────────────────────────────────────────
+@app.get("/")
+def home():
+    spa_index = FRONTEND_DIST / "index.html"
+    if spa_index.is_file():
+        return FileResponse(spa_index)
+    return FileResponse(ROOT / "app/static/index.html")
+
+
+@app.get("/classic")
+def classic_home():
+    return FileResponse(ROOT / "app/static/index.html")
+
+
+@app.get("/predict")
+def predict_page():
+    return FileResponse(ROOT / "app/static/predict.html")
+
+
+@app.get("/batch")
+def batch_page():
+    return FileResponse(ROOT / "app/static/batch.html")
+
+
+@app.get("/about")
+def about_page():
+    return FileResponse(ROOT / "app/static/about.html")
+
+
+# ── Endpoint API ──────────────────────────────────────────────────────────
+@app.get("/health")
+@app.get("/api/health")
 def health():
+    db_status = "ok"
     try:
-        with engine.connect() as conn: conn.execute(text('SELECT 1'))
-        db_status='ok'
-    except SQLAlchemyError: db_status='unavailable'
-    code=200 if db_status=='ok' else 503
-    return JSONResponse({'status':'ok' if db_status=='ok' else 'degraded','model_loaded':True,'model_version':MODEL_VERSION,'db':db_status},status_code=code)
-@app.get('/api/meta')
-def meta(): return {'model_version':MODEL_VERSION,'sections':sections,'macro_profiles':[{'id':p['id'],'label':p['label'],'is_default':p.get('is_default',False),'unemployment_rate':p['unemployment_rate'],'inflation_rate':p['inflation_rate'],'gdp':p['gdp'],'n_train_rows':p['n_train_rows']} for p in macro_profiles],'privacy_notice':'Jawaban Anda hanya dipakai untuk menghitung prediksi dan tidak disimpan.','disclaimer':'Hasil ini adalah perkiraan statistik, bukan keputusan akademik.'}
-@app.get('/api/model-info')
-def model_info(): return json.loads((ROOT/'config/model_card.json').read_text(encoding='utf8'))
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        db_status = "unavailable"
 
-def build_rows(answers:dict, profile:dict)->pd.DataFrame:
-    row={USER_FIELD_TO_COLUMN[k]:v for k,v in answers.items()}; row.update({MACRO_FIELD_TO_COLUMN[k]:profile[k] for k in MACRO_FIELD_TO_COLUMN}); missing=set(FEATURES)-set(row); extra=set(row)-set(FEATURES)
-    if missing or extra: raise RuntimeError(f'feature mismatch missing={missing} extra={extra}')
-    return pd.DataFrame([row])[FEATURES]
-def validate_answers(a:dict)->list[dict]:
-    errors=[]
-    for field,codes in allowed.items():
-        if a[field] not in codes: errors.append({'field':field,'code':'UNKNOWN_CATEGORY','message':f'Kode {a[field]} tidak tersedia.'})
-    for field in BINARY_FIELDS:
-        if a[field] not in (0,1): errors.append({'field':field,'code':'OUT_OF_RANGE','message':'Nilai harus 0 atau 1.'})
-    for field,column in USER_FIELD_TO_COLUMN.items():
-        ranges=NUMERIC_REF.get(column)
-        if not ranges or field in allowed or field in BINARY_FIELDS: continue
-        if float(a[field])<0: errors.append({'field':field,'code':'OUT_OF_RANGE','message':'Nilai tidak boleh negatif.'})
-        elif float(a[field])>ranges['max']: errors.append({'field':field,'code':'OUT_OF_RANGE','message':f"Nilai maksimum {ranges['max']:g}."})
-    return errors
-def answer_warnings(a:dict)->list[dict]:
-    warnings_list=[]
-    for field,column in USER_FIELD_TO_COLUMN.items():
-        ranges=NUMERIC_REF.get(column)
-        if not ranges or field in allowed or field in BINARY_FIELDS: continue
-        value=float(a[field])
-        if value<ranges['p1'] or value>ranges['p99']:
-            warnings_list.append({'field':field,'message':f"Nilai di luar rentang umum data latih ({ranges['p1']:g}–{ranges['p99']:g})."})
-    for sem in ('1st','2nd'):
-        enrolled=a.get(f'cu_{sem}_enrolled',0); evaluations=a.get(f'cu_{sem}_evaluations',0)
-        if enrolled>0 and evaluations==0:
-            warnings_list.append({'field':f'cu_{sem}_evaluations','message':'Ada mata kuliah diambil tetapi tidak ada evaluasi tercatat.'})
-    return warnings_list
-def get_profile(profile_id):
-    p=next((p for p in macro_profiles if p['id']==profile_id),None) if profile_id is not None else next((p for p in macro_profiles if p.get('is_default')),macro_profiles[0])
-    if p is None: raise HTTPException(422,detail={'error':{'code':'UNKNOWN_MACRO_PROFILE','message':'Profil ekonomi tidak dikenal.','details':[]}})
-    return p
-def run_predictions(df):
-    p=bundle['pipeline'].predict_proba(df); return [{LABELS[int(c)]:float(v) for c,v in zip(bundle['pipeline'].classes_,row)} for row in p]
-def rounded(probs:dict)->dict: return {k:round(v,4) for k,v in probs.items()}
-@app.post('/api/predict')
-def predict(req:PredictRequest, request:Request):
-    a=req.answers.model_dump(); errors=validate_answers(a)
+    code = 200 if db_status == "ok" else 503
+    return JSONResponse(
+        {
+            "status": "ok" if db_status == "ok" else "degraded",
+            "model_loaded": True,
+            "model_version": MODEL_VERSION,
+            "schema_version": ARTIFACT.get("schema_version", "h1.0"),
+            "threshold": THRESHOLD,
+            "risk_bands": RISK_BANDS,
+            "db": db_status,
+        },
+        status_code=code,
+    )
+
+
+@app.get("/form-schema")
+@app.get("/api/form-schema")
+def form_schema():
+    """Mengembalikan skema opsi form dan aturan kondisional untuk frontend."""
+    return {
+        "schema_version": ARTIFACT.get("schema_version", "h1.0"),
+        "versi_survei": SURVEY_VERSION,
+        "form_options": FORM_OPTIONS,
+        "conditional_rules": {
+            "transfer_credits": {
+                "target_fields": ["khs.1.diakui", "khs.2.diakui"],
+                "show_when": {
+                    "field": "jalur_masuk",
+                    "in": list(TRANSFER_ROUTES),
+                },
+                "default_when_hidden": 0,
+            }
+        },
+        "guidance": {
+            "status_ukt": "Pilih status pembayaran saat ini.",
+            "semester_dominance": (
+                "Fitur performa akademik semester 1 dan 2 sangat dominan; "
+                "hasil skrining baru bermakna setelah KHS semester 2 tersedia."
+            ),
+            "disclaimer": (
+                "Alat bantu skrining awal pendampingan mahasiswa, bukan penetapan keputusan final akademik."
+            ),
+        },
+    }
+
+
+@app.get("/api/model-info")
+def model_info():
+    """Metrik uji, parameter asumsi, dan catatan batasan transparansi."""
+    return {
+        "model_name": ARTIFACT.get("model_name", "LogisticRegression-calibrated"),
+        "variant": ARTIFACT.get("variant", "D_Harmonis tanpa Course & atribut sensitif"),
+        "schema_version": ARTIFACT.get("schema_version", "h1.0"),
+        "version": MODEL_VERSION,
+        "target_mode": ARTIFACT.get("target_mode", "dropout_vs_rest"),
+        "positive_class": "Dropout",
+        "threshold": THRESHOLD,
+        "risk_bands": RISK_BANDS,
+        "metrics_test": METRICS_TEST,
+        "assumptions": ASSUMPTIONS,
+        "assumption_notes": ASSUMPTION_NOTES,
+        "limitations": [
+            "Model dilatih dari dataset institusi di Portugal (UCI id 697).",
+            (
+                "Parameter konversi IPS (mu_id=3.20, sigma_id=0.45) dan pemetaan status UKT "
+                "merupakan asumsi harmonisasi yang belum divalidasi empiris pada populasi mahasiswa Indonesia."
+            ),
+            "Probabilitas terkalibrasi secara statistik pada data Portugal; hasil utama disajikan sebagai BAND risiko (Tinggi, Sedang, Rendah).",
+            "Hasil prediksi paling bermakna dan akurat setelah nilai KHS semester 1 dan semester 2 lengkap.",
+        ],
+    }
+
+
+def extract_answers_payload(body: Any) -> dict[str, Any]:
+    if isinstance(body, dict):
+        if "answers" in body and isinstance(body["answers"], dict):
+            return body["answers"]
+        return body
+    if hasattr(body, "answers") and body.answers is not None:
+        if hasattr(body.answers, "model_dump"):
+            return body.answers.model_dump()
+        if isinstance(body.answers, dict):
+            return body.answers
+    if hasattr(body, "model_dump"):
+        dumped = body.model_dump()
+        return dumped.get("answers") or dumped
+    return {}
+
+
+@app.post("/predict")
+@app.post("/api/predict")
+async def predict_endpoint(request: Request):
+    try:
+        raw_body = await request.json()
+    except Exception:
+        raise HTTPException(
+            status_code=422,
+            detail=error_body(request, "VALIDATION_ERROR", "Body request harus berupa JSON yang valid."),
+        )
+
+    answers = extract_answers_payload(raw_body)
+    errors = validate_survey(answers)
     if errors:
-        code=errors[0].get('code','VALIDATION_ERROR')
-        raise HTTPException(422,detail={'error':{'code':code,'message':'Beberapa isian tidak valid.' if code=='VALIDATION_ERROR' else ('Kode kategori tidak dikenal.' if code=='UNKNOWN_CATEGORY' else 'Nilai di luar rentang yang wajar.'),'details':[{'field':e['field'],'message':e['message']} for e in errors]}})
-    prof=get_profile(req.macro_profile_id); probs=run_predictions(build_rows(a,prof))[0]; prediction=max(probs,key=probs.get)
+        print(f"[PREDICT VALIDATION ERROR] errors={errors} answers={answers}", flush=True)
+        err_details_str = "; ".join(e["message"] for e in errors)
+        code = "OUT_OF_RANGE" if any("rentang" in e["message"] or "negatif" in e["message"] for e in errors) else "VALIDATION_ERROR"
+        if any("tidak dikenal" in e["message"] for e in errors):
+            code = "UNKNOWN_CATEGORY"
+        raise HTTPException(
+            status_code=422,
+            detail=error_body(request, code, f"Beberapa isian tidak valid: {err_details_str}", errors),
+        )
+
+    try:
+        result = predict_student(answers)
+    except SurveyValidationError as sve:
+        raise HTTPException(
+            status_code=422,
+            detail=error_body(request, "VALIDATION_ERROR", str(sve), sve.details),
+        )
+
+    # Simpan ke database jika dikonfigurasi
     if STORE_PREDICTIONS:
-        with engine.begin() as conn:
-            conn.execute(text('INSERT INTO prediction(id,model_version,macro_profile_id,predicted_label,p_dropout,p_enrolled,p_graduate) VALUES (:id,:model,:profile,:label,:dropout,:enrolled,:graduate)'),{'id':str(uuid.uuid4()),'model':MODEL_VERSION,'profile':prof['id'],'label':prediction,'dropout':probs['Dropout'],'enrolled':probs['Enrolled'],'graduate':probs['Graduate']})
-    return {'request_id':getattr(request.state,'request_id',''),'model_version':MODEL_VERSION,'prediction':prediction,'probabilities':rounded(probs),'classes_order':LABELS,'macro_profile_id':prof['id'],'warnings':answer_warnings(a),'disclaimer':'Hasil ini adalah perkiraan statistik dan bukan keputusan akademik.'}
-@app.get('/api/predict/batch/template')
-def batch_template(): return Response(','.join(FIELD_ORDER)+'\n',media_type='text/csv',headers={'Content-Disposition':'attachment; filename="template_prediksi.csv"'})
-@app.post('/api/predict/batch')
-async def batch(request:Request,file:bytes=__import__('fastapi').File(...),macro_profile_id:int|None=__import__('fastapi').Form(None)):
-    if len(file)>2*1024*1024: raise HTTPException(413,detail={'error':{'code':'PAYLOAD_TOO_LARGE','message':'Berkas melebihi 2 MB.','details':[]}})
-    import io
-    try: df=pd.read_csv(io.BytesIO(file),dtype=str,nrows=2001,encoding='utf-8')
-    except Exception as exc: raise HTTPException(422,detail={'error':{'code':'VALIDATION_ERROR','message':'CSV tidak dapat dibaca sebagai UTF-8.','details':[]}}) from exc
-    if len(df)>2000: raise HTTPException(413,detail={'error':{'code':'PAYLOAD_TOO_LARGE','message':'Maksimum 2.000 baris.','details':[]}})
-    if list(df.columns)!=FIELD_ORDER: raise HTTPException(422,detail={'error':{'code':'VALIDATION_ERROR','message':'Header CSV tidak sesuai template.','details':[{'field':'header','message':f'Kolom wajib: {FIELD_ORDER}'}]}})
-    prof=get_profile(macro_profile_id); good=[]; rows=[]; errors=[]
-    for ix,record in enumerate(df.to_dict('records'),start=2):
-        a={k:(float(v) if k in ('previous_qualification_grade','admission_grade') or k.endswith('_grade') else int(float(v))) for k,v in record.items()}
         try:
-            ans=StudentAnswers(**a).model_dump()
-        except Exception as exc:
-            first=exc.errors()[0] if hasattr(exc,'errors') and exc.errors() else None
-            field='.'.join(str(part) for part in first['loc']) if first else 'row'
-            message=(first['msg'] if first else str(exc))[:160]
-            errors.append({'row':ix,'field':field,'code':'VALIDATION_ERROR','message':message}); continue
-        err=validate_answers(ans)
-        if err:
-            errors.append({'row':ix,'field':err[0]['field'],'code':err[0].get('code','VALIDATION_ERROR'),'message':err[0]['message']}); continue
-        good.append(build_rows(ans,prof)); rows.append(ix)
-    results=[]; raw=[]
-    if good:
-        probas=run_predictions(pd.concat(good,ignore_index=True))
-        for ix,p in zip(rows,probas):
-            raw.append(p); results.append({'row':ix,'prediction':max(p,key=p.get),'probabilities':rounded(p)})
-    counts={c:sum(r['prediction']==c for r in results) for c in LABELS}
-    if STORE_PREDICTIONS and raw:
-        with engine.begin() as conn:
-            for result,p in zip(results,raw):
-                conn.execute(text('INSERT INTO prediction(id,model_version,macro_profile_id,predicted_label,p_dropout,p_enrolled,p_graduate) VALUES (:id,:model,:profile,:label,:dropout,:enrolled,:graduate)'),{'id':str(uuid.uuid4()),'model':MODEL_VERSION,'profile':prof['id'],'label':result['prediction'],'dropout':p['Dropout'],'enrolled':p['Enrolled'],'graduate':p['Graduate']})
-    return {'request_id':getattr(request.state,'request_id',''),'model_version':MODEL_VERSION,'summary':{'total':len(df),'ok':len(results),'failed':len(errors),'by_class':counts},'results':results,'errors':errors}
+            survey_id = str(uuid.uuid4())
+            prediction_id = str(uuid.uuid4())
+            tahun_masuk = int(answers.get("tahun_masuk", 0))
+
+            with engine.begin() as conn:
+                # Simpan metadata jawaban (tanpa identitas/PII berlebih)
+                conn.execute(
+                    text("""
+                    INSERT INTO survey_response (id, versi_survei, tahun_masuk, jalur_masuk, status_ukt, beasiswa, payload_json)
+                    VALUES (:id, :versi_survei, :tahun_masuk, :jalur_masuk, :status_ukt, :beasiswa, :payload_json)
+                    """),
+                    {
+                        "id": survey_id,
+                        "versi_survei": SURVEY_VERSION,
+                        "tahun_masuk": tahun_masuk,
+                        "jalur_masuk": str(answers.get("jalur_masuk")),
+                        "status_ukt": str(answers.get("status_ukt")),
+                        "beasiswa": int(bool(answers.get("beasiswa"))),
+                        "payload_json": json.dumps(answers),
+                    },
+                )
+
+                # Simpan hasil prediksi
+                conn.execute(
+                    text("""
+                    INSERT INTO prediction (id, survey_id, model_version, versi_survei, tahun_masuk, p_dropout, band, berisiko, faktor_utama)
+                    VALUES (:id, :survey_id, :model_version, :versi_survei, :tahun_masuk, :p_dropout, :band, :berisiko, :faktor_utama)
+                    """),
+                    {
+                        "id": prediction_id,
+                        "survey_id": survey_id,
+                        "model_version": MODEL_VERSION,
+                        "versi_survei": SURVEY_VERSION,
+                        "tahun_masuk": tahun_masuk,
+                        "p_dropout": result["p_dropout"],
+                        "band": result["band"],
+                        "berisiko": int(result["berisiko"]),
+                        "faktor_utama": json.dumps(result["faktor_utama"]),
+                    },
+                )
+        except Exception as db_err:
+            logger.warning("Gagal menyimpan riwayat prediksi ke database: %s", db_err)
+
+    return {
+        "request_id": getattr(request.state, "request_id", ""),
+        "p_dropout": result["p_dropout"],
+        "persen_tampil": result["persen_tampil"],
+        "band": result["band"],
+        "berisiko": result["berisiko"],
+        "faktor_utama": result["faktor_utama"],
+        "versi_model": MODEL_VERSION,
+        "versi_survei": SURVEY_VERSION,
+        "asumsi": result["asumsi"],
+        "disclaimer": result["disclaimer"],
+    }
+
+
+@app.post("/api/export-pdf")
+async def export_pdf_endpoint(request: Request):
+    """Membangun dan mengunduh berkas PDF resmi laporan hasil skrining risiko."""
+    from app.pdf_report import generate_pdf_report
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(
+            status_code=422,
+            detail=error_body(request, "VALIDATION_ERROR", "Body request harus berupa JSON yang valid."),
+        )
+
+    answers = payload.get("answers") or {}
+    result = payload.get("result") or {}
+    if not result:
+        if answers:
+            result = predict_student(answers)
+        else:
+            raise HTTPException(
+                status_code=422,
+                detail=error_body(request, "VALIDATION_ERROR", "Data hasil atau jawaban wajib disertakan."),
+            )
+
+    result.setdefault("request_id", getattr(request.state, "request_id", ""))
+    pdf_bytes = generate_pdf_report(answers, result)
+
+    filename = f"Laporan_DoorGrad_{result.get('band', 'Hasil')}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.get("/api/admin/risk-distribution")
+def admin_risk_distribution():
+    """Monitoring jumlah dan proporsi band risiko per angkatan bagi administrator."""
+    try:
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text("""
+                SELECT tahun_masuk, band, COUNT(*) as total
+                FROM prediction
+                WHERE band IS NOT NULL AND tahun_masuk IS NOT NULL
+                GROUP BY tahun_masuk, band
+                ORDER BY tahun_masuk DESC, band ASC
+            """)
+            ).mappings().fetchall()
+
+        grouped: dict[int, dict[str, Any]] = {}
+        for r in rows:
+            tm = r["tahun_masuk"]
+            band = r["band"]
+            count = r["total"]
+            if tm not in grouped:
+                grouped[tm] = {"tahun_masuk": tm, "total_mahasiswa": 0, "bands": {"Tinggi": 0, "Sedang": 0, "Rendah": 0}}
+            grouped[tm]["bands"][band] = count
+            grouped[tm]["total_mahasiswa"] += count
+
+        results = []
+        for tm, data in grouped.items():
+            tot = data["total_mahasiswa"]
+            tinggi_count = data["bands"]["Tinggi"]
+            prop_tinggi = (tinggi_count / tot) if tot > 0 else 0.0
+            perlu_evaluasi_threshold = prop_tinggi > 0.50
+
+            results.append({
+                "tahun_masuk": tm,
+                "total_prediksi": tot,
+                "distribusi": data["bands"],
+                "persen_tinggi": round(prop_tinggi * 100, 1),
+                "perlu_evaluasi_threshold": perlu_evaluasi_threshold,
+                "catatan": (
+                    "Peringatan: Lebih dari 50% mahasiswa masuk ke band Tinggi pada angkatan ini. "
+                    "Batas band/threshold perlu ditinjau kembali."
+                    if perlu_evaluasi_threshold
+                    else "Distribusi risiko masih dalam rentang proporsional."
+                ),
+            })
+
+        return {"status": "ok", "angkatan": results}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+# ── Batch Prediksi ────────────────────────────────────────────────────────
+@app.get("/api/predict/batch/template")
+def batch_template():
+    header = ",".join(BATCH_COLUMNS) + "\n"
+    sample_row = (
+        "SNBP,SMA / SMK / MA / Paket C,Reguler (pagi/siang),2005,2023,1,85,70,"
+        "SMA / SMK / MA / Paket C,SMA / SMK / MA / Paket C,"
+        "Pimpinan / manajer / pejabat,Staf administrasi / tata usaha,"
+        "false,Lunas tepat waktu,true,7,7,3.6,0,0,7,7,3.5,0,0\n"
+    )
+    return Response(
+        content=header + sample_row,
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="template_prediksi_doorgrad.csv"'},
+    )
+
+
+@app.post("/api/predict/batch")
+async def batch_predict(
+    request: Request,
+    file: UploadFile = File(...),
+):
+    contents = await file.read()
+    if len(contents) > 2 * 1024 * 1024:
+        raise HTTPException(
+            status_code=413,
+            detail=error_body(request, "PAYLOAD_TOO_LARGE", "Berkas melebihi batas 2 MB."),
+        )
+
+    try:
+        df = pd.read_csv(io.BytesIO(contents), dtype=str, nrows=2001, encoding="utf-8")
+    except Exception as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=error_body(request, "VALIDATION_ERROR", "CSV tidak dapat dibaca sebagai format UTF-8 yang valid."),
+        ) from exc
+
+    if len(df) > 2000:
+        raise HTTPException(
+            status_code=413,
+            detail=error_body(request, "PAYLOAD_TOO_LARGE", "Maksimum 2.000 baris per berkas CSV."),
+        )
+
+    missing_cols = [c for c in BATCH_COLUMNS if c not in df.columns]
+    if missing_cols:
+        raise HTTPException(
+            status_code=422,
+            detail=error_body(
+                request,
+                "VALIDATION_ERROR",
+                "Header CSV tidak sesuai template resmi.",
+                [{"field": c, "message": f"Kolom wajib '{c}' tidak ada dalam header CSV."} for c in missing_cols],
+            ),
+        )
+
+    results = []
+    errors = []
+    by_band = {"Tinggi": 0, "Sedang": 0, "Rendah": 0}
+
+    def parse_bool(v: Any) -> bool:
+        if isinstance(v, bool):
+            return v
+        return str(v).strip().lower() in ("true", "1", "ya", "yes")
+
+    for idx, row in enumerate(df.to_dict("records"), start=2):
+        try:
+            answers = {
+                "jalur_masuk": row["jalur_masuk"].strip(),
+                "pendidikan_sebelumnya": row["pendidikan_sebelumnya"].strip(),
+                "kelas": row["kelas"].strip(),
+                "tahun_lahir": int(float(row["tahun_lahir"])),
+                "tahun_masuk": int(float(row["tahun_masuk"])),
+                "pilihan_prodi": int(float(row["pilihan_prodi"])),
+                "rapor_rata2": float(row["rapor_rata2"]),
+                "seleksi_persen": float(row["seleksi_persen"]),
+                "pendidikan_ayah": row["pendidikan_ayah"].strip(),
+                "pendidikan_ibu": row["pendidikan_ibu"].strip(),
+                "pekerjaan_ayah": row["pekerjaan_ayah"].strip(),
+                "pekerjaan_ibu": row["pekerjaan_ibu"].strip(),
+                "domisili_luar_kota": parse_bool(row["domisili_luar_kota"]),
+                "status_ukt": row["status_ukt"].strip(),
+                "beasiswa": parse_bool(row["beasiswa"]),
+                "khs": {
+                    "1": {
+                        "diambil": int(float(row["s1_diambil"])),
+                        "lulus": int(float(row["s1_lulus"])),
+                        "ips": float(row["s1_ips"]),
+                        "tanpa_nilai": int(float(row.get("s1_tanpa_nilai", 0) or 0)),
+                        "diakui": int(float(row.get("s1_diakui", 0) or 0)),
+                    },
+                    "2": {
+                        "diambil": int(float(row["s2_diambil"])),
+                        "lulus": int(float(row["s2_lulus"])),
+                        "ips": float(row["s2_ips"]),
+                        "tanpa_nilai": int(float(row.get("s2_tanpa_nilai", 0) or 0)),
+                        "diakui": int(float(row.get("s2_diakui", 0) or 0)),
+                    },
+                },
+            }
+        except Exception as parse_err:
+            errors.append({"row": idx, "message": f"Format baris tidak valid: {parse_err}"})
+            continue
+
+        val_errs = validate_survey(answers)
+        if val_errs:
+            errors.append({"row": idx, "message": f"{val_errs[0]['field']}: {val_errs[0]['message']}"})
+            continue
+
+        try:
+            pred = predict_student(answers)
+            by_band[pred["band"]] += 1
+            results.append({
+                "row": idx,
+                "p_dropout": pred["p_dropout"],
+                "persen_tampil": pred["persen_tampil"],
+                "band": pred["band"],
+                "berisiko": pred["berisiko"],
+                "faktor_utama": pred["faktor_utama"][:3],
+            })
+        except Exception as pred_err:
+            errors.append({"row": idx, "message": f"Gagal inferensi: {pred_err}"})
+
+    return {
+        "request_id": getattr(request.state, "request_id", ""),
+        "model_version": MODEL_VERSION,
+        "summary": {
+            "total": len(df),
+            "ok": len(results),
+            "failed": len(errors),
+            "by_band": by_band,
+        },
+        "results": results,
+        "errors": errors,
+    }
