@@ -10,7 +10,7 @@ services:
       MODEL_PATH: model/model_dropout_id_ready.joblib
       MODEL_VERSION_TAG: LogisticRegression-id
     ports:
-      - "127.0.0.1:${APP_PORT:-8001}:8000"
+      - "${APP_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy
