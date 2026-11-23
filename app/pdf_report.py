@@ -27,7 +27,6 @@ def generate_pdf_report(answers: dict[str, Any] | None, result: dict[str, Any]) 
     """Membangun dokumen PDF resmi laporan skrining risiko kelulusan mahasiswa DoorGrad."""
     buffer = io.BytesIO()
 
-    # Margin 36pt (0.5 inci) untuk halaman A4 bersih
     doc = SimpleDocTemplate(
         buffer,
         pagesize=A4,
@@ -41,7 +40,6 @@ def generate_pdf_report(answers: dict[str, Any] | None, result: dict[str, Any]) 
 
     styles = getSampleStyleSheet()
 
-    # Custom styles
     title_style = ParagraphStyle(
         "DocTitle",
         parent=styles["Normal"],
@@ -172,12 +170,21 @@ def generate_pdf_report(answers: dict[str, Any] | None, result: dict[str, Any]) 
     score_right_style = ParagraphStyle(
         "ScoreRight",
         parent=styles["Normal"],
-        alignment=2,  # 2 is RIGHT in ReportLab
+        alignment=2,
     )
 
-    band_title_p = Paragraph(f"<font color='#ffffff' size=10>KATEGORI STATUS RISIKO</font><br/><font color='#ffffff' size=18><b>Risiko {band}</b></font>", styles["Normal"])
-    band_score_p = Paragraph(f"<font color='#ffffff' size=9>Estimasi Model Terkalibrasi</font><br/><font color='#ffffff' size=18><b>~{persen}</b></font>", score_right_style)
-    band_desc_p = Paragraph(f"<font color='#fef08a'>{rekomendasi}</font>", ParagraphStyle("Rec", parent=styles["Normal"], fontName="Helvetica", fontSize=8.5, leading=12))
+    band_title_p = Paragraph(
+        f"<font color='#ffffff' size=10>KATEGORI STATUS RISIKO</font><br/><font color='#ffffff' size=18><b>Risiko {band}</b></font>",
+        styles["Normal"],
+    )
+    band_score_p = Paragraph(
+        f"<font color='#ffffff' size=9>Estimasi Model Terkalibrasi</font><br/><font color='#ffffff' size=18><b>~{persen}</b></font>",
+        score_right_style,
+    )
+    band_desc_p = Paragraph(
+        f"<font color='#fef08a'>{rekomendasi}</font>",
+        ParagraphStyle("Rec", parent=styles["Normal"], fontName="Helvetica", fontSize=8.5, leading=12),
+    )
 
     risk_box = Table(
         [
@@ -203,8 +210,8 @@ def generate_pdf_report(answers: dict[str, Any] | None, result: dict[str, Any]) 
         story.append(Spacer(1, 4))
 
         khs = answers.get("khs", {})
-        s1 = khs.get("1", {}) if isinstance(khs, dict) else {}
-        s2 = khs.get("2", {}) if isinstance(khs, dict) else {}
+        s1 = (khs.get("1") or khs.get(1) or {}) if isinstance(khs, dict) else {}
+        s2 = (khs.get("2") or khs.get(2) or {}) if isinstance(khs, dict) else {}
 
         info_data = [
             [
@@ -253,7 +260,7 @@ def generate_pdf_report(answers: dict[str, Any] | None, result: dict[str, Any]) 
         story.append(Spacer(1, 10))
 
     # ── 4. TABEL FAKTOR UTAMA PENENTU RISIKO (EXPLAIN_ROW) ────────────────────
-    story.append(Paragraph("2. Faktor Utama Penentu Profil Risiko (Occlusion Analysis)", section_h2))
+    story.append(Paragraph("2. Faktor Utama Penentu Profil Risiko (Analisis Kontribusi Fitur)", section_h2))
     story.append(Spacer(1, 4))
 
     faktor_rows = [
@@ -271,7 +278,6 @@ def generate_pdf_report(answers: dict[str, Any] | None, result: dict[str, Any]) 
         is_pos = f.get("efek_positif_risiko", False)
         badge_style = badge_high if is_pos else badge_low
         badge_text = f"+ {f.get('arah', 'Menaikkan risiko')}" if is_pos else f"- {f.get('arah', 'Menurunkan risiko')}"
-        badge_bg = colors.HexColor("#fee2e2") if is_pos else colors.HexColor("#dcfce7")
 
         faktor_rows.append([
             Paragraph(str(idx), body_style),
@@ -292,7 +298,6 @@ def generate_pdf_report(answers: dict[str, Any] | None, result: dict[str, Any]) 
         ("ALIGN", (0, 0), (0, -1), "CENTER"),
         ("ALIGN", (3, 0), (3, -1), "CENTER"),
     ]
-    # Set background for the mini badge tables
     for r_idx in range(1, len(faktor_rows)):
         is_pos = factors[r_idx - 1].get("efek_positif_risiko", False)
         badge_bg = colors.HexColor("#fee2e2") if is_pos else colors.HexColor("#dcfce7")
@@ -310,11 +315,16 @@ def generate_pdf_report(answers: dict[str, Any] | None, result: dict[str, Any]) 
     story.append(Spacer(1, 10))
 
     # ── 5. CATATAN METODOLOGI & DISCLAIMER ────────────────────────────────────
+    cal_method = result.get("kalibrasi", "sigmoid")
+    asumsi = result.get("asumsi", {}) if isinstance(result.get("asumsi"), dict) else {}
+    mu_id = asumsi.get("mu_id", 3.20)
+    sigma_id = asumsi.get("sigma_id", 0.45)
+
     methodology_text = (
-        "<b>Catatan Metodologi & Transparansi:</b><br/>"
-        "1. <b>Model:</b> Logistic Regression terkalibrasi (*isotonic*) 25 fitur; dilatih pada dataset institusi Portugal (UCI) "
+        "<b>Catatan Metodologi &amp; Transparansi:</b><br/>"
+        f"1. <b>Model:</b> Logistic Regression terkalibrasi (<i>{cal_method}</i>) 25 fitur; dilatih pada dataset institusi Portugal (UCI) "
         "dan dipetakan ke profil mahasiswa Indonesia.<br/>"
-        "2. <b>Asumsi:</b> Parameter konversi skala IPS (<code>mu_id=3.20, sigma_id=0.45</code>) dan kesetaraan status UKT "
+        f"2. <b>Asumsi:</b> Parameter konversi skala IPS (<code>mu_id={mu_id}, sigma_id={sigma_id}</code>) dan kesetaraan status UKT "
         "merupakan asumsi placeholder yang belum divalidasi empiris lokal.<br/>"
         "3. <b>Tujuan:</b> Laporan ini berfungsi sebagai <i>alat bantu skrining awal</i> dan deteksi dini untuk perancangan "
         "pendampingan akademik, bukan vonis kelulusan atau penetapan keputusan administratif sepihak."
@@ -333,7 +343,11 @@ def generate_pdf_report(answers: dict[str, Any] | None, result: dict[str, Any]) 
         [
             [
                 Paragraph("<b>Dosen Pembimbing Akademik / Konselor</b><br/><br/><br/>( ___________________________________ )", body_style),
-                Paragraph(f"<b>Sistem DoorGrad v2.0</b><br/>Status: <b>Verified by ML Engine</b><br/>Threshold: {result.get('threshold', 0.3361):.4f}<br/>Bands: Rendah &lt; Sedang &lt; Tinggi", body_style),
+                Paragraph(
+                    f"<b>Sistem DoorGrad v2.1</b><br/>Status: <b>Verified by ML Engine</b><br/>"
+                    f"Threshold: {result.get('threshold', 0.3361):.4f}<br/>Bands: Rendah &lt; Sedang &lt; Tinggi",
+                    body_style,
+                ),
             ]
         ],
         colWidths=[280, 240],

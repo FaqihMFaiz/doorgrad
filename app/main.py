@@ -5,11 +5,12 @@ import json
 import logging
 import os
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request, UploadFile, File
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -22,6 +23,7 @@ from app.inference import (
     ARTIFACT,
     ASSUMPTIONS,
     ASSUMPTION_NOTES,
+    CALIBRATION_METHOD,
     FORM_OPTIONS,
     METRICS_TEST,
     RISK_BANDS,
@@ -145,9 +147,6 @@ class PredictRequestBody(BaseModel):
     answers: StudentSurveyAnswers | dict[str, Any] | None = None
 
 
-from contextlib import asynccontextmanager
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if STORE_PREDICTIONS:
@@ -157,7 +156,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="DoorGrad — Prediksi Risiko Dropout Mahasiswa",
-    version="2.0.0",
+    version="2.1.0",
     docs_url="/docs",
     redoc_url=None,
     lifespan=lifespan,
@@ -280,6 +279,7 @@ def health():
             "status": "ok" if db_status == "ok" else "degraded",
             "model_loaded": True,
             "model_version": MODEL_VERSION,
+            "calibration_method": CALIBRATION_METHOD,
             "schema_version": ARTIFACT.get("schema_version", "h1.0"),
             "threshold": THRESHOLD,
             "risk_bands": RISK_BANDS,
@@ -323,8 +323,11 @@ def form_schema():
 @app.get("/api/model-info")
 def model_info():
     """Metrik uji, parameter asumsi, dan catatan batasan transparansi."""
+    mu_id = ASSUMPTIONS.get("mu_id", 3.20)
+    sigma_id = ASSUMPTIONS.get("sigma_id", 0.45)
     return {
         "model_name": ARTIFACT.get("model_name", "LogisticRegression-calibrated"),
+        "calibration_method": CALIBRATION_METHOD,
         "variant": ARTIFACT.get("variant", "D_Harmonis tanpa Course & atribut sensitif"),
         "schema_version": ARTIFACT.get("schema_version", "h1.0"),
         "version": MODEL_VERSION,
@@ -338,7 +341,7 @@ def model_info():
         "limitations": [
             "Model dilatih dari dataset institusi di Portugal (UCI id 697).",
             (
-                "Parameter konversi IPS (mu_id=3.20, sigma_id=0.45) dan pemetaan status UKT "
+                f"Parameter konversi IPS (mu_id={mu_id}, sigma_id={sigma_id}) dan pemetaan status UKT "
                 "merupakan asumsi harmonisasi yang belum divalidasi empiris pada populasi mahasiswa Indonesia."
             ),
             "Probabilitas terkalibrasi secara statistik pada data Portugal; hasil utama disajikan sebagai BAND risiko (Tinggi, Sedang, Rendah).",
@@ -377,8 +380,13 @@ async def predict_endpoint(request: Request):
     answers = extract_answers_payload(raw_body)
     errors = validate_survey(answers)
     if errors:
-        print(f"[PREDICT VALIDATION ERROR] errors={errors} answers={answers}", flush=True)
         err_details_str = "; ".join(e["message"] for e in errors)
+        # Catat ringkasan error validasi tanpa mencetak payload jawaban mahasiswa ke log (privasi)
+        logger.warning(
+            "Predict validation error (request_id=%s): %s",
+            getattr(request.state, "request_id", ""),
+            err_details_str,
+        )
         code = "OUT_OF_RANGE" if any("rentang" in e["message"] or "negatif" in e["message"] for e in errors) else "VALIDATION_ERROR"
         if any("tidak dikenal" in e["message"] for e in errors):
             code = "UNKNOWN_CATEGORY"
@@ -403,7 +411,6 @@ async def predict_endpoint(request: Request):
             tahun_masuk = int(answers.get("tahun_masuk", 0))
 
             with engine.begin() as conn:
-                # Simpan metadata jawaban (tanpa identitas/PII berlebih)
                 conn.execute(
                     text("""
                     INSERT INTO survey_response (id, versi_survei, tahun_masuk, jalur_masuk, status_ukt, beasiswa, payload_json)
@@ -420,7 +427,6 @@ async def predict_endpoint(request: Request):
                     },
                 )
 
-                # Simpan hasil prediksi
                 conn.execute(
                     text("""
                     INSERT INTO prediction (id, survey_id, model_version, versi_survei, tahun_masuk, p_dropout, band, berisiko, faktor_utama)
@@ -449,7 +455,9 @@ async def predict_endpoint(request: Request):
         "berisiko": result["berisiko"],
         "faktor_utama": result["faktor_utama"],
         "versi_model": MODEL_VERSION,
+        "kalibrasi": result.get("kalibrasi", CALIBRATION_METHOD),
         "versi_survei": SURVEY_VERSION,
+        "threshold": result["threshold"],
         "asumsi": result["asumsi"],
         "disclaimer": result["disclaimer"],
     }
@@ -459,6 +467,7 @@ async def predict_endpoint(request: Request):
 async def export_pdf_endpoint(request: Request):
     """Membangun dan mengunduh berkas PDF resmi laporan hasil skrining risiko."""
     from app.pdf_report import generate_pdf_report
+
     try:
         payload = await request.json()
     except Exception:
@@ -471,7 +480,13 @@ async def export_pdf_endpoint(request: Request):
     result = payload.get("result") or {}
     if not result:
         if answers:
-            result = predict_student(answers)
+            try:
+                result = predict_student(answers)
+            except SurveyValidationError as sve:
+                raise HTTPException(
+                    status_code=422,
+                    detail=error_body(request, "VALIDATION_ERROR", str(sve), sve.details),
+                )
         else:
             raise HTTPException(
                 status_code=422,
@@ -479,6 +494,8 @@ async def export_pdf_endpoint(request: Request):
             )
 
     result.setdefault("request_id", getattr(request.state, "request_id", ""))
+    result.setdefault("kalibrasi", CALIBRATION_METHOD)
+    result.setdefault("threshold", THRESHOLD)
     pdf_bytes = generate_pdf_report(answers, result)
 
     filename = f"Laporan_DoorGrad_{result.get('band', 'Hasil')}.pdf"
@@ -570,7 +587,8 @@ async def batch_predict(
         )
 
     try:
-        df = pd.read_csv(io.BytesIO(contents), dtype=str, nrows=2001, encoding="utf-8")
+        # keep_default_na=False agar sel kosong dibaca sebagai "" (bukan NaN float yang memicu AttributeError saat .strip())
+        df = pd.read_csv(io.BytesIO(contents), dtype=str, keep_default_na=False, nrows=2001, encoding="utf-8")
     except Exception as exc:
         raise HTTPException(
             status_code=422,
@@ -604,23 +622,26 @@ async def batch_predict(
             return v
         return str(v).strip().lower() in ("true", "1", "ya", "yes")
 
+    def clean_str(v: Any) -> str:
+        return str(v).strip() if v is not None else ""
+
     for idx, row in enumerate(df.to_dict("records"), start=2):
         try:
             answers = {
-                "jalur_masuk": row["jalur_masuk"].strip(),
-                "pendidikan_sebelumnya": row["pendidikan_sebelumnya"].strip(),
-                "kelas": row["kelas"].strip(),
+                "jalur_masuk": clean_str(row["jalur_masuk"]),
+                "pendidikan_sebelumnya": clean_str(row["pendidikan_sebelumnya"]),
+                "kelas": clean_str(row["kelas"]),
                 "tahun_lahir": int(float(row["tahun_lahir"])),
                 "tahun_masuk": int(float(row["tahun_masuk"])),
                 "pilihan_prodi": int(float(row["pilihan_prodi"])),
                 "rapor_rata2": float(row["rapor_rata2"]),
                 "seleksi_persen": float(row["seleksi_persen"]),
-                "pendidikan_ayah": row["pendidikan_ayah"].strip(),
-                "pendidikan_ibu": row["pendidikan_ibu"].strip(),
-                "pekerjaan_ayah": row["pekerjaan_ayah"].strip(),
-                "pekerjaan_ibu": row["pekerjaan_ibu"].strip(),
+                "pendidikan_ayah": clean_str(row["pendidikan_ayah"]),
+                "pendidikan_ibu": clean_str(row["pendidikan_ibu"]),
+                "pekerjaan_ayah": clean_str(row["pekerjaan_ayah"]),
+                "pekerjaan_ibu": clean_str(row["pekerjaan_ibu"]),
                 "domisili_luar_kota": parse_bool(row["domisili_luar_kota"]),
-                "status_ukt": row["status_ukt"].strip(),
+                "status_ukt": clean_str(row["status_ukt"]),
                 "beasiswa": parse_bool(row["beasiswa"]),
                 "khs": {
                     "1": {

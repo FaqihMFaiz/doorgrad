@@ -1,29 +1,28 @@
-# DoorGrad — Prediksi Risiko Dropout Mahasiswa (Versi 2)
+# DoorGrad — Prediksi Risiko Dropout Mahasiswa (Versi 2.1)
 
-Sistem pendukung keputusan akademik untuk skrining awal potensi risiko dropout mahasiswa Indonesia berbasis model Logistic Regression terkalibrasi (*isotonic calibration*) dalam *scikit-learn Pipeline* 25 fitur.
+Sistem pendukung keputusan akademik untuk skrining awal potensi risiko dropout mahasiswa Indonesia berbasis model Logistic Regression terkalibrasi (*sigmoid / Platt scaling* bebas *preprocessing leakage*) dalam *scikit-learn Pipeline* 25 fitur.
 
 ---
 
-## 1. Arsitektur & Perubahan Utama (v2)
+## 1. Arsitektur & Perubahan Utama (v2.1)
 
 1. **Harmonisasi Survei Mahasiswa Indonesia**:
    - Pertanyaan disesuaikan dengan konteks pendidikan tinggi Indonesia (jalur SNBP, SNBT, Mandiri, Afirmasi, Pindahan, Alih Jenjang, RPL).
    - Opsi status pembayaran UKT ("Lunas tepat waktu", "Lunas tapi sempat terlambat", "Masih menunggak"). Dua opsi lunas dipetakan identik `(tuition_ok=1, debtor=0)` pada model, namun jawaban asli tetap disimpan di database untuk kebutuhan analisis.
-   - Konversi nilai IPS (skala 0.00–4.00) ke skala grade Portugal (0–20) melalui metode *distribution matching* (`mu_id=3.20, sigma_id=0.45` sebagai *placeholder* transparan).
+   - Konversi nilai IPS (skala 0.00–4.00) ke skala grade Portugal (0–20) melalui metode *distribution matching* (`mu_id=3.20, sigma_id=0.45` sebagai *placeholder* transparan) dengan batas lulus Portugal `10.0..20.0` saat `n_lulus > 0` agar tetap *in-distribution*.
    - Atribut sensitif dan non-model (`jenis_kelamin`, `status_nikah`, `kebutuhan_khusus`, `rumpun_prodi`) dikeluarkan dari input model 25 fitur.
-2. **Model Machine Learning Baru**:
-   - Model: `model/model_dropout_id_ready.joblib` (Calibrated Logistic Regression, target biner *Dropout vs Rest*).
+2. **Model Machine Learning & Kalibrasi Bebas Leakage**:
+   - Model: `model/model_dropout_id_ready.joblib` (`CalibratedClassifierCV(estimator=pipe, method="sigmoid", cv=5)`, target biner *Dropout vs Rest*).
    - Sumber skema & opsi: `model/harmonization_maps.json`.
-   - Threshold risiko: ~`0.3361`.
    - Klasifikasi Band Risiko:
-     - **Tinggi**: $p \ge \text{threshold}$ (~0.336)
-     - **Sedang**: $p \ge 0.6 \times \text{threshold}$ (~0.202)
-     - **Rendah**: $p < 0.202$
+     - **Tinggi**: $p \ge \text{threshold}$
+     - **Sedang**: $p \ge 0.6 \times \text{threshold}$
+     - **Rendah**: $p < 0.6 \times \text{threshold}$
 3. **Pemisahan 5 Lapisan Inferensi (`app/inference.py`)**:
-   - Lapisan 1: Validasi input & batasan nilai (KHS $0 \le \text{lulus} \le \text{diambil}$, IPS $0 \le \text{ips} \le 4$, tahun masuk $\ge$ tahun lahir).
-   - Lapisan 2: Pemetaan `map_form_to_H` ke 25 fitur.
+   - Lapisan 1: Validasi input & batasan nilai (termasuk $0 \le \text{lulus} + \text{tanpa\_nilai} \le \text{diambil}$, IPS $0 \le \text{ips} \le 4$, tahun masuk $\ge$ tahun lahir).
+   - Lapisan 2: Pemetaan `map_form_to_H` ke 25 fitur (kompatibel dengan artefak v2.0 maupun v2.1+).
    - Lapisan 3: Estimasi probabilitas `pipeline.predict_proba`.
-   - Lapisan 4: Penjelasan faktor utama lokal (*occlusion* terhadap `ref_values` data latih) dengan label ramah Bahasa Indonesia.
+   - Lapisan 4: Penjelasan faktor utama lokal berbasis kontribusi linear eksak (*log-odds*) untuk `LogisticRegression` (dengan fallback *coupled-safe occlusion* untuk model pohon) dan label ramah Bahasa Indonesia.
    - Lapisan 5: Presentasi band risiko bernada suportif untuk pendampingan akademik (bukan vonis/label negatif).
 
 ---
@@ -31,13 +30,9 @@ Sistem pendukung keputusan akademik untuk skrining awal potensi risiko dropout m
 ## 2. Kebutuhan Lingkungan & Versi Library (Pinned)
 
 Sesuai `model/versions.txt` dan `requirements.txt`:
-- **Python**: 3.13.x (atau 3.11+)
-- **scikit-learn**: `1.6.1` *(Wajib sama persis; aplikasi menerapkan fail-fast jika versi berbeda)*
-- **pandas**: `2.2.3`
-- **numpy**: `2.4.6`
-- **joblib**: `1.6.0`
-- **FastAPI**: `0.163.0`
-- **SQLAlchemy**: `2.1.8`
+- **Python**: 3.11+ (atau 3.13.x sesuai lingkungan pengembangan lokal)
+- **scikit-learn**: `1.6.1` *(Wajib sama persis dengan `model/versions.txt`; aplikasi menerapkan fail-fast jika versi berbeda)*
+- **pandas**, **numpy**, **joblib**, **FastAPI**, **SQLAlchemy**, **ReportLab**, **svglib** sesuai `requirements.txt`.
 
 ---
 
@@ -59,7 +54,7 @@ python scripts/migrate_surveys.py
 ```powershell
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
-- Akses antarmuka web: [http://localhost:8000](http://localhost:8000)
+- Antarmuka web: [http://localhost:8000](http://localhost:8000)
 - Formulir kuesioner: [http://localhost:8000/predict](http://localhost:8000/predict)
 - Skrining batch (CSV): [http://localhost:8000/batch](http://localhost:8000/batch)
 - Halaman transparansi & metrik: [http://localhost:8000/about](http://localhost:8000/about)
@@ -71,9 +66,10 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 | Method | Endpoint | Deskripsi |
 |---|---|---|
-| `GET` | `/health` | Status sistem, versi model, `schema_version`, `threshold`, dan `risk_bands`. |
+| `GET` | `/health` | Status sistem, versi model, metode kalibrasi, `schema_version`, `threshold`, dan `risk_bands`. |
 | `GET` | `/form-schema` | Opsi form dinamis (`form_options`), aturan conditional display (*transfer credits*), dan teks panduan. |
 | `POST` | `/predict` | Menerima payload jawaban kuesioner; mengembalikan `p_dropout`, `band`, `berisiko`, `faktor_utama[]`, dan disclaimer. |
+| `POST` | `/api/export-pdf` | Mengunduh laporan PDF resmi skrining risiko akademik. |
 | `GET` | `/api/model-info` | Informasi transparansi metrik uji (`metrics_test`), parameter asumsi, dan catatan limitasi model. |
 | `GET` | `/api/admin/risk-distribution` | Statistik agregasi sebaran band risiko per angkatan bagi administrator (peringatan jika band Tinggi > 50%). |
 | `GET` | `/api/predict/batch/template` | Mengunduh berkas template CSV skrining massal (25 kolom). |
@@ -88,41 +84,19 @@ Seluruh pengujian otomatis dapat dijalankan dengan pytest:
 python -m pytest tests/ -v
 ```
 
-Cakupan pengujian mencakup 23 test case:
-1. **Regresi Kasus Golden (`tests/test_golden.py`)**: Memverifikasi 3 kasus rujukan (`baik`, `risiko`, `pindahan`) pada `model/golden_cases.json` dengan toleransi $|p_{\text{pred}} - p_{\text{ref}}| < 10^{-3}$, kecocokan band, dan status berisiko.
-2. **Invarian Model (`tests/test_invariants.py`)**:
-   - $p(\text{risiko}) > p(\text{baik})$;
-   - Kasus `baik` masuk band `Rendah`, kasus `risiko` masuk band `Tinggi`;
-   - Opsi UKT "Lunas tepat waktu" dan "Lunas tapi sempat terlambat" menghasilkan $p$ yang identik secara numerik;
-   - MK lulus = 0 menghasilkan grade = 0.0;
-   - MK diakui hanya aktif untuk jalur transfer.
-3. **Validasi Input (`tests/test_validation.py`)**: Penolakan HTTP 422 dengan pesan deskriptif Bahasa Indonesia untuk data tidak valid (lulus > diambil, IPS di luar 0–4, tahun masuk < tahun lahir, kategori tidak dikenal, atau kolom wajib kosong).
-4. **Konsistensi Skema & Fail-Fast (`tests/test_schema_load.py`)**: Memastikan urutan 25 fitur identik dengan artefak dan aplikasi menolak start jika scikit-learn tidak sesuai.
-5. **Pengujian Fungsional Endpoint (`tests/test_app.py`)**: Memastikan endpoint `/health`, `/form-schema`, `/api/model-info`, `/api/admin/risk-distribution`, penyajian frontend SPA, dan template batch berfungsi semestinya.
+> **Catatan Re-training:** Setelah menjalankan ulang `notebooks/Doorgrad_v2_FINAL_UKT10_band.ipynb` di Google Colab dengan kalibrasi `sigmoid`, salin artefak baru (`model_dropout_id_ready.joblib`, `harmonization_maps.json`, `golden_cases.json`, `versions.txt`) ke folder `model/`, lalu jalankan ulang `pytest` untuk memverifikasi seluruh 23 test case.
 
 ---
 
-## 6. Frontend Interaktif (Google AI Studio Edition)
+## 6. Frontend Interaktif & Docker
 
-Aplikasi dilengkapi antarmuka frontend interaktif modern berbasis **React 19 + TypeScript + Vite + Tailwind CSS v4** dengan efek transisi pintu 3D cinematic (*door portal*):
-- Direktori sumber: `frontend/`
-- Build produksi otomatis di-mount oleh FastAPI pada `/` dan `/assets` dari `frontend/dist/`.
-- Menjalankan secara terpisah untuk mode pengembangan (Vite Dev):
-  ```powershell
-  cd frontend
-  npm install
-  npm run dev
-  ```
-  *(Vite dev server akan otomatis mem-proxy request API `/predict`, `/form-schema`, `/health`, dan `/api` ke backend FastAPI di `http://127.0.0.1:8000`).*
-- Kompilasi build produksi:
-  ```powershell
-  cd frontend
-  npm run build
-  ```
+- Direktori sumber frontend: `frontend/` (**React 19 + TypeScript + Vite + Tailwind CSS v4**).
+- Build produksi: `cd frontend && npm install && npm run build`.
+- Deployment container: lihat `DOCKER.md`, `Dockerfile`, dan `docker-compose.yml`.
 
 ---
 
 ## 7. Privasi & Keterbatasan yang Tersisa
 
-1. **Privasi Mahasiswa**: Jawaban kuesioner mahasiswa disimpan dalam tabel terpisah tanpa pencatatan nama/identitas langsung ke logger aplikasi.
+1. **Privasi Mahasiswa**: Jawaban kuesioner disimpan dalam tabel terpisah tanpa mencetak payload jawaban atau identitas langsung ke logger aplikasi.
 2. **Asumsi Belum Tervalidasi**: Parameter konversi IPS (`mu_id=3.20, sigma_id=0.45`) dan penggabungan status UKT adalah asumsi kerja harmonisasi yang dilatih pada dataset Portugal. Perlu validasi lanjutan ketika data kelulusan mahasiswa Indonesia lokal telah tersedia.
