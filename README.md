@@ -1,3 +1,13 @@
+---
+title: DoorGrad v2
+emoji: 🎓
+colorFrom: teal
+colorTo: blue
+sdk: gradio
+app_file: run_space.py
+pinned: false
+---
+
 # DoorGrad — Prediksi Risiko Dropout Mahasiswa (Versi 2.1)
 
 Sistem pendukung keputusan akademik untuk skrining awal potensi risiko dropout mahasiswa Indonesia berbasis model Logistic Regression terkalibrasi (*sigmoid / Platt scaling* bebas *preprocessing leakage*) dalam *scikit-learn Pipeline* 25 fitur.
