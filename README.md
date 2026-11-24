@@ -4,6 +4,7 @@ emoji: 🎓
 colorFrom: green
 colorTo: blue
 sdk: gradio
+python_version: 3.11
 app_file: run_space.py
 pinned: false
 ---
