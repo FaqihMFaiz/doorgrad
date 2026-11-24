@@ -1,7 +1,7 @@
 ---
 title: DoorGrad v2
 emoji: 🎓
-colorFrom: teal
+colorFrom: green
 colorTo: blue
 sdk: gradio
 app_file: run_space.py
