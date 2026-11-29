@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import {
   SURVEY_QUESTIONS,
+  isTransferRoute,
   type SurveyQuestion,
 } from "../data/surveyQuestions";
 
@@ -49,6 +50,130 @@ interface PredictionResponse {
 
 const SCALE_VALUES = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
 
+function getDynamicBounds(
+  q: SurveyQuestion | undefined,
+  ans: Record<string, string>,
+): { min: number; max: number; unit: string } | null {
+  if (!q || q.type !== "number") {
+    return null;
+  }
+  let min = q.numberMin ?? 0;
+  let max = q.numberMax ?? 100;
+  const unit = q.numberUnit || "";
+
+  if (q.id === "s1_lulus") {
+    const d = Number(ans.s1_diambil);
+    if (!isNaN(d) && d > 0) {
+      max = Math.min(d, 15);
+    }
+  } else if (q.id === "s2_lulus") {
+    const d = Number(ans.s2_diambil);
+    if (!isNaN(d) && d > 0) {
+      max = Math.min(d, 15);
+    }
+  } else if (q.id === "s1_tanpa_nilai") {
+    const d = Number(ans.s1_diambil);
+    if (!isNaN(d) && d > 0) {
+      const l =
+        ans.s1_lulus !== undefined && ans.s1_lulus !== "" && !isNaN(Number(ans.s1_lulus))
+          ? Number(ans.s1_lulus)
+          : 0;
+      const remaining = Math.max(0, d - l);
+      max = Math.min(remaining, 10);
+    }
+  } else if (q.id === "s2_tanpa_nilai") {
+    const d = Number(ans.s2_diambil);
+    if (!isNaN(d) && d > 0) {
+      const l =
+        ans.s2_lulus !== undefined && ans.s2_lulus !== "" && !isNaN(Number(ans.s2_lulus))
+          ? Number(ans.s2_lulus)
+          : 0;
+      const remaining = Math.max(0, d - l);
+      max = Math.min(remaining, 10);
+    }
+  } else if (q.id === "tahun_masuk") {
+    const tLahir = Number(ans.tahun_lahir);
+    if (!isNaN(tLahir) && tLahir >= 1950) {
+      min = Math.max(min, tLahir + 14);
+    }
+  }
+
+  return { min, max, unit };
+}
+
+function buildNormalizedAnswers(rawAnswers: Record<string, string>) {
+  const parseNum = (val: string | undefined, defaultVal: number) => {
+    if (val === undefined || val === null || val.trim() === "") return defaultVal;
+    const n = Number(val);
+    return isNaN(n) ? defaultVal : n;
+  };
+
+  const jalurMasuk = rawAnswers.jalur_masuk || "SNBP";
+  const transferAllowed = isTransferRoute(jalurMasuk);
+
+  const s1Diambil = Math.min(Math.max(parseNum(rawAnswers.s1_diambil, 7), 1), 15);
+  const s1Lulus = Math.min(Math.max(parseNum(rawAnswers.s1_lulus, s1Diambil), 0), s1Diambil);
+  let s1Ips = Math.min(Math.max(parseNum(rawAnswers.s1_ips, 3.5), 0.0), 4.0);
+  if (s1Lulus === 0) s1Ips = 0.0;
+  const s1TanpaNilai = Math.min(
+    Math.max(parseNum(rawAnswers.s1_tanpa_nilai, 0), 0),
+    Math.min(10, Math.max(0, s1Diambil - s1Lulus)),
+  );
+  const s1Diakui = transferAllowed
+    ? Math.min(Math.max(parseNum(rawAnswers.s1_diakui, 0), 0), 30)
+    : 0;
+
+  const s2Diambil = Math.min(Math.max(parseNum(rawAnswers.s2_diambil, 7), 1), 15);
+  const s2Lulus = Math.min(Math.max(parseNum(rawAnswers.s2_lulus, s2Diambil), 0), s2Diambil);
+  let s2Ips = Math.min(Math.max(parseNum(rawAnswers.s2_ips, 3.5), 0.0), 4.0);
+  if (s2Lulus === 0) s2Ips = 0.0;
+  const s2TanpaNilai = Math.min(
+    Math.max(parseNum(rawAnswers.s2_tanpa_nilai, 0), 0),
+    Math.min(10, Math.max(0, s2Diambil - s2Lulus)),
+  );
+  const s2Diakui = transferAllowed
+    ? Math.min(Math.max(parseNum(rawAnswers.s2_diakui, 0), 0), 30)
+    : 0;
+
+  const tLahir = parseNum(rawAnswers.tahun_lahir, 2004);
+  let tMasuk = parseNum(rawAnswers.tahun_masuk, 2023);
+  if (tMasuk < tLahir) tMasuk = tLahir + 18;
+
+  return {
+    jalur_masuk: jalurMasuk,
+    pendidikan_sebelumnya: rawAnswers.pendidikan_sebelumnya || "SMA / SMK / MA / Paket C",
+    kelas: rawAnswers.kelas || "Reguler (pagi/siang)",
+    tahun_lahir: tLahir,
+    tahun_masuk: tMasuk,
+    pilihan_prodi: parseNum(rawAnswers.pilihan_prodi, 1),
+    rapor_rata2: parseNum(rawAnswers.rapor_rata2, 80),
+    seleksi_persen: parseNum(rawAnswers.seleksi_persen, 70),
+    pendidikan_ayah: rawAnswers.pendidikan_ayah || "SMA / SMK / MA / Paket C",
+    pendidikan_ibu: rawAnswers.pendidikan_ibu || "SMA / SMK / MA / Paket C",
+    pekerjaan_ayah: rawAnswers.pekerjaan_ayah || "Pimpinan / manajer / pejabat",
+    pekerjaan_ibu: rawAnswers.pekerjaan_ibu || "Staf administrasi / tata usaha",
+    domisili_luar_kota: rawAnswers.domisili_luar_kota === "true",
+    status_ukt: rawAnswers.status_ukt || "Lunas tepat waktu",
+    beasiswa: rawAnswers.beasiswa === "true",
+    khs: {
+      "1": {
+        diambil: s1Diambil,
+        lulus: s1Lulus,
+        ips: s1Ips,
+        tanpa_nilai: s1TanpaNilai,
+        diakui: s1Diakui,
+      },
+      "2": {
+        diambil: s2Diambil,
+        lulus: s2Lulus,
+        ips: s2Ips,
+        tanpa_nilai: s2TanpaNilai,
+        diakui: s2Diakui,
+      },
+    },
+  };
+}
+
 export function SurveyView({ onReturnToDoor }: SurveyViewProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -78,43 +203,10 @@ export function SurveyView({ onReturnToDoor }: SurveyViewProps) {
     : ((currentIndex + 1) / totalQuestions) * 100;
 
   // Batas numerik dinamis per pertanyaan (misal s1_lulus dibatasi oleh s1_diambil)
-  const dynamicBounds = useMemo(() => {
-    if (!currentQuestion || currentQuestion.type !== "number") {
-      return null;
-    }
-    let min = currentQuestion.numberMin ?? 0;
-    let max = currentQuestion.numberMax ?? 100;
-    const unit = currentQuestion.numberUnit || "";
-
-    if (currentQuestion.id === "s1_lulus") {
-      const s1Diambil = Number(answers.s1_diambil);
-      if (!isNaN(s1Diambil) && s1Diambil > 0) {
-        max = Math.min(s1Diambil, 15);
-      }
-    } else if (currentQuestion.id === "s2_lulus") {
-      const s2Diambil = Number(answers.s2_diambil);
-      if (!isNaN(s2Diambil) && s2Diambil > 0) {
-        max = Math.min(s2Diambil, 15);
-      }
-    } else if (currentQuestion.id === "s1_tanpa_nilai") {
-      const s1Diambil = Number(answers.s1_diambil);
-      if (!isNaN(s1Diambil) && s1Diambil > 0) {
-        max = Math.min(s1Diambil, 10);
-      }
-    } else if (currentQuestion.id === "s2_tanpa_nilai") {
-      const s2Diambil = Number(answers.s2_diambil);
-      if (!isNaN(s2Diambil) && s2Diambil > 0) {
-        max = Math.min(s2Diambil, 10);
-      }
-    } else if (currentQuestion.id === "tahun_masuk") {
-      const tLahir = Number(answers.tahun_lahir);
-      if (!isNaN(tLahir) && tLahir >= 1950) {
-        min = Math.max(min, tLahir + 14);
-      }
-    }
-
-    return { min, max, unit };
-  }, [currentQuestion, answers]);
+  const dynamicBounds = useMemo(
+    () => getDynamicBounds(currentQuestion, answers),
+    [currentQuestion, answers],
+  );
 
   const setAnswer = (questionId: string, value: string, autoAdvance = false) => {
     setValidationError(null);
@@ -186,39 +278,19 @@ export function SurveyView({ onReturnToDoor }: SurveyViewProps) {
     }
 
     // Evaluasi batas dinamis
-    let min = currentQuestion.numberMin ?? 0;
-    let max = currentQuestion.numberMax ?? 100;
-    const unit = currentQuestion.numberUnit || "";
-
-    if (currentQuestion.id === "s1_lulus") {
-      const d = Number(nextAnswers.s1_diambil);
-      if (!isNaN(d) && d > 0) max = Math.min(d, 15);
-    } else if (currentQuestion.id === "s2_lulus") {
-      const d = Number(nextAnswers.s2_diambil);
-      if (!isNaN(d) && d > 0) max = Math.min(d, 15);
-    } else if (currentQuestion.id === "s1_tanpa_nilai") {
-      const d = Number(nextAnswers.s1_diambil);
-      if (!isNaN(d) && d > 0) max = Math.min(d, 10);
-    } else if (currentQuestion.id === "s2_tanpa_nilai") {
-      const d = Number(nextAnswers.s2_diambil);
-      if (!isNaN(d) && d > 0) max = Math.min(d, 10);
-    } else if (currentQuestion.id === "tahun_masuk") {
-      const tLahir = Number(nextAnswers.tahun_lahir);
-      if (!isNaN(tLahir) && tLahir >= 1950) min = Math.max(min, tLahir + 14);
-    }
-
+    const bounds = getDynamicBounds(currentQuestion, nextAnswers);
     const numVal = Number(cleaned);
 
-    if (!isNaN(numVal)) {
-      if (numVal > max) {
-        setValidationError(`Nilai maksimal yang diperbolehkan adalah ${max} ${unit}.`);
+    if (bounds && !isNaN(numVal)) {
+      if (numVal > bounds.max) {
+        setValidationError(`Nilai maksimal yang diperbolehkan adalah ${bounds.max} ${bounds.unit}.`);
         return;
       }
       if (
-        (currentQuestion.id.startsWith("tahun_") && cleaned.length === 4 && numVal < min) ||
-        (!currentQuestion.id.startsWith("tahun_") && numVal < min && cleaned.length >= String(min).length)
+        (currentQuestion.id.startsWith("tahun_") && cleaned.length === 4 && numVal < bounds.min) ||
+        (!currentQuestion.id.startsWith("tahun_") && numVal < bounds.min && cleaned.length >= String(bounds.min).length)
       ) {
-        setValidationError(`Nilai minimal yang diperbolehkan adalah ${min} ${unit}.`);
+        setValidationError(`Nilai minimal yang diperbolehkan adalah ${bounds.min} ${bounds.unit}.`);
         return;
       }
     }
@@ -291,7 +363,7 @@ export function SurveyView({ onReturnToDoor }: SurveyViewProps) {
       const res = await fetch("/api/export-pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers, result }),
+        body: JSON.stringify({ answers: buildNormalizedAnswers(answers), result }),
       });
 
       if (!res.ok) {
@@ -335,31 +407,11 @@ export function SurveyView({ onReturnToDoor }: SurveyViewProps) {
       // Cek batasan nilai angka
       if (q.type === "number") {
         const numVal = Number(val);
-        let min = q.numberMin ?? 0;
-        let max = q.numberMax ?? 100;
-        const unit = q.numberUnit || "";
-
-        if (q.id === "s1_lulus") {
-          const d = Number(answers.s1_diambil);
-          if (!isNaN(d) && d > 0) max = Math.min(d, 15);
-        } else if (q.id === "s2_lulus") {
-          const d = Number(answers.s2_diambil);
-          if (!isNaN(d) && d > 0) max = Math.min(d, 15);
-        } else if (q.id === "s1_tanpa_nilai") {
-          const d = Number(answers.s1_diambil);
-          if (!isNaN(d) && d > 0) max = Math.min(d, 10);
-        } else if (q.id === "s2_tanpa_nilai") {
-          const d = Number(answers.s2_diambil);
-          if (!isNaN(d) && d > 0) max = Math.min(d, 10);
-        } else if (q.id === "tahun_masuk") {
-          const tLahir = Number(answers.tahun_lahir);
-          if (!isNaN(tLahir) && tLahir >= 1950) min = Math.max(min, tLahir + 14);
-        }
-
-        if (isNaN(numVal) || numVal > max || numVal < min) {
+        const bounds = getDynamicBounds(q, answers);
+        if (bounds && (isNaN(numVal) || numVal > bounds.max || numVal < bounds.min)) {
           setCurrentIndex(i);
           setValidationError(
-            `Nilai pada pertanyaan ke-${i + 1} (${val}) di luar batas yang diizinkan (${min} s/d ${max} ${unit}). Harap sesuaikan sebelum melihat hasil.`
+            `Nilai pada pertanyaan ke-${i + 1} (${val}) di luar batas yang diizinkan (${bounds.min} s/d ${bounds.max} ${bounds.unit}). Harap sesuaikan sebelum melihat hasil.`
           );
           setIsSubmitting(false);
           return;
@@ -379,64 +431,8 @@ export function SurveyView({ onReturnToDoor }: SurveyViewProps) {
     }
 
     // 2. Normalisasi angka secara aman untuk payload
-    const parseNum = (val: string | undefined, defaultVal: number) => {
-      if (val === undefined || val === null || val.trim() === "") return defaultVal;
-      const n = Number(val);
-      return isNaN(n) ? defaultVal : n;
-    };
-
-    const s1Diambil = Math.min(Math.max(parseNum(answers.s1_diambil, 7), 1), 15);
-    const s1Lulus = Math.min(Math.max(parseNum(answers.s1_lulus, s1Diambil), 0), s1Diambil);
-    let s1Ips = Math.min(Math.max(parseNum(answers.s1_ips, 3.5), 0.0), 4.0);
-    if (s1Lulus === 0) s1Ips = 0.0;
-    const s1TanpaNilai = Math.min(Math.max(parseNum(answers.s1_tanpa_nilai, 0), 0), 10);
-    const s1Diakui = Math.min(Math.max(parseNum(answers.s1_diakui, 0), 0), 30);
-
-    const s2Diambil = Math.min(Math.max(parseNum(answers.s2_diambil, 7), 1), 15);
-    const s2Lulus = Math.min(Math.max(parseNum(answers.s2_lulus, s2Diambil), 0), s2Diambil);
-    let s2Ips = Math.min(Math.max(parseNum(answers.s2_ips, 3.5), 0.0), 4.0);
-    if (s2Lulus === 0) s2Ips = 0.0;
-    const s2TanpaNilai = Math.min(Math.max(parseNum(answers.s2_tanpa_nilai, 0), 0), 10);
-    const s2Diakui = Math.min(Math.max(parseNum(answers.s2_diakui, 0), 0), 30);
-
-    const tLahir = parseNum(answers.tahun_lahir, 2004);
-    let tMasuk = parseNum(answers.tahun_masuk, 2023);
-    if (tMasuk < tLahir) tMasuk = tLahir + 18;
-
     const payload = {
-      answers: {
-        jalur_masuk: answers.jalur_masuk || "SNBP",
-        pendidikan_sebelumnya: answers.pendidikan_sebelumnya || "SMA / SMK / MA / Paket C",
-        kelas: answers.kelas || "Reguler (pagi/siang)",
-        tahun_lahir: tLahir,
-        tahun_masuk: tMasuk,
-        pilihan_prodi: parseNum(answers.pilihan_prodi, 1),
-        rapor_rata2: parseNum(answers.rapor_rata2, 80),
-        seleksi_persen: parseNum(answers.seleksi_persen, 70),
-        pendidikan_ayah: answers.pendidikan_ayah || "SMA / SMK / MA / Paket C",
-        pendidikan_ibu: answers.pendidikan_ibu || "SMA / SMK / MA / Paket C",
-        pekerjaan_ayah: answers.pekerjaan_ayah || "Pimpinan / manajer / pejabat",
-        pekerjaan_ibu: answers.pekerjaan_ibu || "Staf administrasi / tata usaha",
-        domisili_luar_kota: answers.domisili_luar_kota === "true",
-        status_ukt: answers.status_ukt || "Lunas tepat waktu",
-        beasiswa: answers.beasiswa === "true",
-        khs: {
-          "1": {
-            diambil: s1Diambil,
-            lulus: s1Lulus,
-            ips: s1Ips,
-            tanpa_nilai: s1TanpaNilai,
-            diakui: s1Diakui,
-          },
-          "2": {
-            diambil: s2Diambil,
-            lulus: s2Lulus,
-            ips: s2Ips,
-            tanpa_nilai: s2TanpaNilai,
-            diakui: s2Diakui,
-          },
-        },
-      },
+      answers: buildNormalizedAnswers(answers),
     };
 
     try {
@@ -886,7 +882,7 @@ export function SurveyView({ onReturnToDoor }: SurveyViewProps) {
                     Faktor Utama Penentu Profil Risiko
                   </h3>
                   <p style={{ margin: "0 0 1rem", fontSize: "0.875rem", color: "#57534e", lineHeight: 1.5 }}>
-                    Dianalisis melalui kontribusi fitur model terkalibrasi terhadap nilai acuan mahasiswa (*occlusion method*).
+                    Dianalisis melalui kontribusi fitur model terkalibrasi terhadap nilai acuan mahasiswa (analisis kontribusi fitur lokal).
                   </p>
 
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
@@ -965,7 +961,7 @@ export function SurveyView({ onReturnToDoor }: SurveyViewProps) {
                   <strong style={{ color: "#451a03", display: "block", marginBottom: "0.25rem" }}>
                     Catatan Metodologi & Transparansi:
                   </strong>
-                  Model dilatih pada dataset institusi Portugal (UCI) dan diharmonisasikan untuk mahasiswa Indonesia. Parameter konversi skala IPS (<code style={{ background: "#fde68a", padding: "1px 5px", borderRadius: "4px", color: "#78350f", fontWeight: 600 }}>mu_id=3.20, sigma_id=0.45</code>) merupakan asumsi placeholder yang belum tervalidasi empiris. Hasil bersifat indikatif untuk skrining awal pendampingan studi.
+                  Model dilatih pada dataset institusi Portugal (UCI) dan diharmonisasikan untuk mahasiswa Indonesia. Parameter konversi skala IPS (<code style={{ background: "#fde68a", padding: "1px 5px", borderRadius: "4px", color: "#78350f", fontWeight: 600 }}>mu_id={(result.asumsi?.mu_id ?? 3.2).toFixed(2)}, sigma_id={(result.asumsi?.sigma_id ?? 0.45).toFixed(2)}</code>) merupakan asumsi placeholder yang belum tervalidasi empiris. Hasil bersifat indikatif untuk skrining awal pendampingan studi.
                 </div>
               </div>
 

@@ -16,3 +16,4 @@ __pycache__/
 
 # Database lokal (opsional, tergantung apakah mau dibagikan)
 app.db
+*.pptx

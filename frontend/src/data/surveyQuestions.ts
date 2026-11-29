@@ -385,6 +385,10 @@ export const SURVEY_QUESTIONS: SurveyQuestion[] = [
       if (num > diambil) {
         return `Mata kuliah tanpa nilai (${num}) tidak boleh melebihi MK diambil (${diambil}).`;
       }
+      const lulus = answers.s1_lulus !== undefined && answers.s1_lulus !== "" ? Number(answers.s1_lulus) : 0;
+      if (!isNaN(lulus) && lulus + num > diambil) {
+        return `Jumlah MK lulus (${lulus}) + tanpa nilai (${num}) tidak boleh melebihi MK diambil (${diambil}).`;
+      }
       return null;
     },
   },
@@ -500,6 +504,10 @@ export const SURVEY_QUESTIONS: SurveyQuestion[] = [
       const diambil = answers.s2_diambil ? Number(answers.s2_diambil) : 15;
       if (num > diambil) {
         return `Mata kuliah tanpa nilai (${num}) tidak boleh melebihi MK diambil (${diambil}).`;
+      }
+      const lulus = answers.s2_lulus !== undefined && answers.s2_lulus !== "" ? Number(answers.s2_lulus) : 0;
+      if (!isNaN(lulus) && lulus + num > diambil) {
+        return `Jumlah MK lulus (${lulus}) + tanpa nilai (${num}) tidak boleh melebihi MK diambil (${diambil}).`;
       }
       return null;
     },

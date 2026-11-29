@@ -296,14 +296,26 @@ function saveCurrentStep() {
       if (!diambilEl.reportValidity() || !lulusEl.reportValidity() || !ipsEl.reportValidity()) {
         return false;
       }
+      if (tanpaEl && !tanpaEl.reportValidity()) {
+        return false;
+      }
+      if (diakuiEl && !diakuiEl.reportValidity()) {
+        return false;
+      }
 
       const diambil = parseInt(diambilEl.value, 10);
       const lulus = parseInt(lulusEl.value, 10);
       const ips = parseFloat(ipsEl.value);
+      const tanpaNilai = tanpaEl ? parseInt(tanpaEl.value || '0', 10) : 0;
 
       if (lulus > diambil) {
         showError(`Semester ${sem}: Jumlah mata kuliah lulus (${lulus}) tidak boleh melebihi mata kuliah diambil (${diambil}).`);
         lulusEl.focus();
+        return false;
+      }
+      if (lulus + tanpaNilai > diambil) {
+        showError(`Semester ${sem}: Jumlah mata kuliah lulus (${lulus}) + tanpa nilai (${tanpaNilai}) tidak boleh melebihi mata kuliah diambil (${diambil}).`);
+        if (tanpaEl) tanpaEl.focus();
         return false;
       }
 
@@ -311,7 +323,7 @@ function saveCurrentStep() {
         diambil,
         lulus,
         ips,
-        tanpa_nilai: tanpaEl ? parseInt(tanpaEl.value || '0', 10) : 0,
+        tanpa_nilai: tanpaNilai,
         diakui: diakuiEl ? parseInt(diakuiEl.value || '0', 10) : 0,
       };
     }

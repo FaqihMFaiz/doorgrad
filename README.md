@@ -95,7 +95,7 @@ Seluruh pengujian otomatis dapat dijalankan dengan pytest:
 python -m pytest tests/ -v
 ```
 
-> **Catatan Re-training:** Setelah menjalankan ulang `notebooks/Doorgrad_v2_FINAL_UKT10_band.ipynb` di Google Colab dengan kalibrasi `sigmoid`, salin artefak baru (`model_dropout_id_ready.joblib`, `harmonization_maps.json`, `golden_cases.json`, `versions.txt`) ke folder `model/`, lalu jalankan ulang `pytest` untuk memverifikasi seluruh 23 test case.
+> **Catatan Re-training:** Setelah menjalankan ulang `model/Doorgrad_v2_FINAL_UKT10_band.ipynb` di Google Colab (atau Python 3.11–3.13 dengan `scikit-learn==1.6.1`) dengan kalibrasi `sigmoid`, salin artefak baru (`model_dropout_id_ready.joblib`, `harmonization_maps.json`, `golden_cases.json`, `versions.txt`) ke folder `model/`, lalu jalankan ulang `pytest` untuk memverifikasi seluruh 23 test case. *(Catatan: berkas `model/model_dropout_id_ready.joblib` yang saat ini ter-commit masih menggunakan artefak kalibrasi `isotonic` hingga notebook dijalankan ulang; `app/inference.py` mendeteksi metode kalibrasi secara otomatis lewat `CALIBRATION_METHOD`.)*
 
 ---
 
